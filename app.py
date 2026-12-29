@@ -4232,6 +4232,10 @@ def _ensure_git_repo(token: str = ""):
     _git(["config", "user.email", "czg86389-hub@users.noreply.github.com"])
 
 
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(map(int, version.split("."))) if re.fullmatch(r"\d+(\.\d+)*", version) else ()
+
+
 def _check_update_sync(force: bool = False, _auto_upgrade: bool = False) -> dict:
     """A check is read-only. Report installed files and remote state separately."""
     now = time.time()
@@ -4291,6 +4295,9 @@ def _check_update_sync(force: bool = False, _auto_upgrade: bool = False) -> dict
     verified = bool(local_sha and remote_sha and remote_version)
     has_update = bool((local_sha and remote_sha and local_sha != remote_sha) or
                       (remote_version and local_version != remote_version))
+    # 本地版本比远端新（例如自己的分支）时，不能把旧版本当成更新
+    if _version_key(remote_version) and _version_key(remote_version) < _version_key(local_version):
+        has_update = False
     data = {"repo_url": REPO_URL, "repo_ref": REPO_REF, "has_git": has_git,
             "local_version": local_version, "local_sha": local_sha,
             "remote_version": remote_version, "remote_sha": remote_sha, "remote_commit": remote_commit,
