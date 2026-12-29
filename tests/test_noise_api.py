@@ -62,6 +62,36 @@ class NoiseApiTests(unittest.TestCase):
         self.assertEqual(request(app.app, "GET", f"/v1/media/{name}", key="").body, b"RIFFx")
         self.assertEqual(app.engine.transport_stats()["jobs"]["browser"], 0)
 
+    def test_a_browser_page_of_another_account_is_never_saved(self):
+        """Account a fell back to Chromium, then b finished directly on the same thread: b once got a's login."""
+        a = app.store.accounts[0]
+        b = app.store.add_account({"hatch_sess": "y", "datr": "b"}, "b")
+        live = [{"name": "hatch_sess", "value": "x2"}, {"name": "datr", "value": "a2"}]
+        page = SimpleNamespace(send=lambda *_a, **_k: {"result": {"cookies": live}})
+        with patch.object(app.engine._ensure_local(), "page", page, create=True), \
+                patch.object(app.engine._ensure_local(), "current_acc_id", a["id"], create=True):
+            self.assertEqual(app._sync_cookies(b["id"])["synced"], 0)
+            self.assertEqual(app._sync_cookies(a["id"])["synced"], 2)
+        # Even a page wrongly labelled as b's, or a manual import into b, must not replace b's own login.
+        with patch.object(app.engine, "read_cookies", return_value={"hatch_sess": {"value": "x2", "expires": 9}}):
+            self.assertEqual(app._sync_cookies(b["id"])["synced"], 0)
+        out = self.post(f"/admin/accounts/{b['id']}/cookies", {"cookies": {"hatch_sess": "x2"}})
+        self.assertEqual(out.status, 409, out.text)
+        self.assertEqual((a["cookies"]["datr"], b["cookies"]), ("a2", {"hatch_sess": "y", "datr": "b"}))
+        self.assertEqual(self.post(f"/admin/accounts/{b['id']}/cookies", {"cookies": {"hatch_sess": "z"}}).status, 200)
+
+    def test_importing_one_account_twice(self):
+        a = app.store.accounts[0]
+        out = self.post("/admin/accounts", {"label": "again", "cookies": {"hatch_sess": "x", "datr": "n"}}).json()
+        self.assertEqual(([row["id"] for row in out["added"]], len(app.store.accounts)), ([a["id"]], 1))
+        self.assertEqual((a["label"], a["cookies"]["datr"]), ("again", "n"))
+        # A separate login of the same Muse account shows up once both rows have reached its workspace.
+        b = app.store.add_account({"hatch_sess": "y"}, "b")
+        self.assertIsNone(app.store.list_accounts()[1]["same_account_as"])
+        for acc in (a, b):
+            app._renew_and_persist(acc["id"], force=True)
+        self.assertEqual([row["same_account_as"] for row in app.store.list_accounts()], ["b", "again"])
+
     def test_image_and_video(self):
         self.vm.events = [(0, *presentation(IMAGE)), (0, *TURN_DONE)]
         out = self.post("/v1/images/generations", {"prompt": "a cat"})

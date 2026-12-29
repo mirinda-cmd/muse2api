@@ -69,9 +69,17 @@ with patch("requests.Session.get", autospec=True, side_effect=exit_request), \
     result = app.test_account_proxy(aid)
 assert result["ok"] and result["proxy_reachable"] and result["session_ok"]
 assert result["exit_ip"] == "203.0.113.42"
+assert result["exit_ip_stable"] is True
 assert "secret-marker" not in json.dumps(result)
 assert all(acc.get(k) == value for k, value in protected.items())
 assert seen
+# A proxy that changes address on every connection is reported, even when this one session check passed.
+hops = iter(("203.0.113.1", "203.0.113.2", "203.0.113.1"))
+with patch("requests.Session.get", autospec=True, side_effect=lambda *_a, **_k: SimpleNamespace(
+        status_code=200, json=lambda ip=next(hops): {"ip": ip})), \
+     patch.object(app.engine, "renew_session_http", side_effect=renew):
+    result = app.test_account_proxy(aid)
+assert result["exit_ip_stable"] is False and "出口 IP 每次连接都在变" in result["message"], result
 
 with patch("requests.Session.get", side_effect=requests.exceptions.ProxyError("secret-marker")), \
      patch.object(app.engine, "renew_session_http") as renew_mock:

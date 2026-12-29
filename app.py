@@ -568,7 +568,7 @@ def _renew_and_persist(acc_id: str, wake_vm: bool = True, force: bool = False) -
             store.update_account(acc_id, cookies=res["cookies"],
                                  cookies_exp=res.get("cookies_exp"),
                                  ok=True if res.get("ok") else acc.get("ok"),
-                                 synced_at=int(now))
+                                 vm_id=res.get("vm_id"), synced_at=int(now))
             ot_tag = " · 免密续签30天" if res.get("one_tap_renewed") else ""
             store.touch_keepalive(acc_id, True, f"会话正常{ot_tag} (VM: {res.get('vm_state') or 'RUNNING'})")
     except MuseAuthError as exc:
@@ -1395,7 +1395,7 @@ def _sync_cookies(acc_id: str) -> dict:
     同步只是锦上添花，出任何问题都只记一条日志。
     """
     try:
-        live = engine.read_cookies()
+        live = engine.read_cookies(acc_id)
         if not live:
             return {"synced": 0}
         acc = store.get_account(acc_id)
@@ -1404,6 +1404,10 @@ def _sync_cookies(acc_id: str) -> dict:
         cur = dict(acc.get("cookies") or {})
         new_vals = {k: v["value"] for k, v in live.items()
                     if v.get("value") and k not in EPHEMERAL_AUTH_COOKIES}
+        owner = store.session_owner(new_vals, besides=acc_id)
+        if owner:
+            log.error("已拒绝把账号 %s 的登录会话写入账号 %s", owner["id"], acc_id)
+            return {"synced": 0}
         # 有效期要「合并」而不是「覆盖」：核心认证 cookie 仅在值实际发生轮换或原先无记录时才采信浏览器读回的 expires
         _CORE_AUTH_KEYS = {"hatch_sess", "hatch_vml", "__Host-hatch_one_tap",
                            "hatch_native_auth_device", "hatch_gw"}
@@ -3025,9 +3029,16 @@ def add_account(req: AccountRequest, _=Depends(auth)):
     added: list[dict] = []
     seen: list[dict] = []          # 本次导入的所有 cookie，用来检查核心项是否齐全
 
+    def save(cookies: dict, label: str, exps: dict | None = None) -> dict:
+        """同一个登录会话再次导入时更新原账号，不再多出一行重复账号。"""
+        owner = store.session_owner(cookies, besides="")
+        if not owner:
+            return store.add_account(cookies, label, cookies_exp=exps)
+        return store.update_account(owner["id"], cookies=cookies, cookies_exp=exps or None, label=label or None)
+
     if req.batch:
         for label, cookies in parse_batch(req.batch):
-            acc = store.add_account(cookies, label)
+            acc = save(cookies, label)
             seen.append(cookies)
             added.append({"id": acc["id"], "label": acc["label"],
                           "cookie_count": len(cookies),
@@ -3037,7 +3048,7 @@ def add_account(req: AccountRequest, _=Depends(auth)):
     if req.cookie_header:
         cookies.update(parse_cookie_text(req.cookie_header))
     if cookies:
-        acc = store.add_account(cookies, req.label, cookies_exp=req.expires)
+        acc = save(cookies, req.label, req.expires)
         seen.append(cookies)
         added.append({"id": acc["id"], "label": acc["label"],
                       "cookie_count": len(cookies),
@@ -3112,15 +3123,20 @@ def test_account_proxy(aid: str, req: ProxyTestRequest | None = None, _=Depends(
                   "exit_ip": None, "session_ok": None, "workspace_status": None}
         try:
             # Fixed HTTPS endpoint receives no Muse cookies or proxy credentials.
-            with request_proxy_context(proxy) as proxy_options, requests.Session() as session:
-                session.trust_env = False
-                response = session.get("https://api.ipify.org?format=json",
-                                       timeout=(5, 10), allow_redirects=False,
-                                       **proxy_options)
-            if response.status_code != 200:
-                raise MuseProxyError("代理出口检测未成功，请检查代理连接或认证")
-            result["exit_ip"] = str(ipaddress.ip_address(response.json()["ip"]))
+            # Three separate connections: Muse drops sessions whose address changes on every request.
+            exits = []
+            for _ in range(3):
+                with request_proxy_context(proxy) as proxy_options, requests.Session() as session:
+                    session.trust_env = False
+                    response = session.get("https://api.ipify.org?format=json",
+                                           timeout=(5, 10), allow_redirects=False,
+                                           **proxy_options)
+                if response.status_code != 200:
+                    raise MuseProxyError("代理出口检测未成功，请检查代理连接或认证")
+                exits.append(str(ipaddress.ip_address(response.json()["ip"])))
+                result["exit_ip"] = exits[0]
             result["proxy_reachable"] = True
+            result["exit_ip_stable"] = len(set(exits)) == 1
             checked = engine.renew_session_http(acc.get("cookies") or {}, acc.get("cookies_exp"),
                                                 wake_vm=False, proxy=proxy)
             result.update(ok=True, session_ok=True, workspace_status=checked.get("status"),
@@ -3148,6 +3164,8 @@ def test_account_proxy(aid: str, req: ProxyTestRequest | None = None, _=Depends(
                 if tested_saved:
                     store.update_account(aid, proxy_status=dict(recorded))
         result["tested_saved_proxy"] = tested_saved
+        if result.get("exit_ip_stable") is False:
+            result["message"] = "出口 IP 每次连接都在变，Muse 容易拒绝会话；请换用固定 IP 的代理。" + (result.get("message") or "")
         return result
 
 
@@ -3221,6 +3239,9 @@ def update_cookies(aid: str, payload: dict = Body(...), _=Depends(auth)):
         raise HTTPException(400, "未解析到 cookie")
     exp = {k: int(v) for k, v in (payload.get("expires") or {}).items()
            if _pos(v)}
+    owner = store.session_owner(cookies, besides=aid)
+    if owner:
+        raise HTTPException(409, f"这份 cookie 属于账号 {owner['label']}，请在登录了本账号的浏览器中重新导出")
     # 补入的是「全新会话」的 cookie，有效期估算锚点必须重置到当下，
     # 否则会沿用旧会话的锚点，把剩余天数算少。
     acc = store.update_account(aid, cookies=cookies, ok=None,

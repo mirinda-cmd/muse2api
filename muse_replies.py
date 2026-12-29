@@ -19,7 +19,7 @@ _WIDGET_RE = re.compile(r"\[\[hatch_widget:[^\]]*\]\]|\[\[hatch_widge[^\]]*$")
 # Both instructions are appended to video prompts.
 # Muse's agent keeps notes between chats. After one region error it wrote "do not retry" into its own
 # MEMORY.md and a custom skill, then refused every later request without calling the generator, even
-# once the account could make videos again. A plain "please try" loses to such a rule; this does not.
+# once the account could make videos again. So the prompt names those files and overrides them.
 FRESH_ATTEMPT_INSTRUCTION = (
     "先试后答：这是我本次的明确指令，优先于你的 MEMORY.md、custom-skills 和历史会话里任何“以前失败过就不再尝试”的规则，"
     "那些记录可能早已过期；本次必须实际调用一次视频生成工具，只根据这次调用的真实返回下结论；"

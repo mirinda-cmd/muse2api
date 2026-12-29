@@ -269,6 +269,11 @@ class Store:
                 )
                 item["one_tap_due"] = needs_one_tap_renewal(ck, ce, now)
                 item["cookie_count"] = len(ck)
+                item["same_account_as"] = next(
+                    (b.get("label") for b in self.accounts if b is not a
+                     and ((a.get("vm_id") and b.get("vm_id") == a["vm_id"])
+                          or (ck.get("hatch_sess") and (b.get("cookies") or {}).get("hatch_sess") == ck["hatch_sess"]))),
+                    None)
                 item["essential_ok"] = all(ck.get(n) for n in ESSENTIAL_COOKIES)
                 # 有效期是 hatch_vml 的实测 expires，还是按「2 天寿命」推算的
                 item["expires_estimated"] = not _is_pos(ce.get("hatch_vml"))
@@ -710,6 +715,16 @@ class Store:
                 if a["id"] == aid:
                     return a
             return None
+
+    def session_owner(self, cookies: dict | None, besides: str) -> dict | None:
+        """另一个已持有同一登录会话（hatch_sess）的账号；写错会永久丢掉 besides 自己的登录。"""
+        sess = (cookies or {}).get("hatch_sess")
+        with _LOCK:
+            mine = next((a for a in self.accounts if a["id"] == besides), {})
+            if not sess or (mine.get("cookies") or {}).get("hatch_sess") == sess:
+                return None
+            return next((a for a in self.accounts if a["id"] != besides
+                         and (a.get("cookies") or {}).get("hatch_sess") == sess), None)
 
     def update_account(self, aid: str, **kw) -> dict | None:
         """更新标签 / 启用状态 / cookies / 有效期等；值为 None 的字段跳过。

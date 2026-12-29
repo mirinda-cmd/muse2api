@@ -1204,14 +1204,15 @@ class MuseEngine:
                 except Exception:  # noqa: BLE001
                     pass
 
-    def read_cookies(self) -> dict[str, dict]:
+    def read_cookies(self, account_id: str | None = None) -> dict[str, dict]:
         """从当前页面读回 cookie（**包含 httpOnly**，这是网页 JS 做不到的）。
 
         返回 {name: {"value":..., "expires": unix秒 或 -1}}。
         用途：muse.ai 在访问时会续期部分 cookie，生成完读回来写进账号池，
         账号就不容易过期。
         """
-        if not self.page:
+        # 同一线程可能先用 Chromium 跑过账号 A，再用直连跑账号 B：页面仍是 A 的，绝不能读给 B。
+        if not self.page or (account_id and self.current_acc_id != account_id):
             return {}
         try:
             msg = self.page.send("Network.getCookies",

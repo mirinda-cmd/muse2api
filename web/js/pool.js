@@ -139,10 +139,12 @@ async function loadPool(){
                   ? ` <span class="badge warn" title="视频自动冷却至 ${fmtTime(a.video_cooldown_until)}（期间自动跳过该号发视频，图片/对话不受影响）\n原因：${esc(a.video_cooldown_reason || '')}">⏳ 冷却 ${fmtCooldownLeft(a.video_cooldown_left)}</span>`
                   : '';
       const miss = a.essential_ok ? '' : ' <span class="badge bad" title="缺少核心 cookie，无法生成">缺核心</span>';
+      const twin = a.same_account_as
+                  ? ` <span class="badge bad" title="两行使用同一个 Muse 账号，不会增加额度。请在登录了正确账号的浏览器中重新导出 Cookie，再点「更新Cookie」">与 ${esc(a.same_account_as)} 是同一账号</span>` : '';
       return `<tr>
         <td><b>${esc(a.label)}</b><div class="mono ellip proxy-summary" title="${esc(a.proxy?.server || '默认网络')}">${esc(a.proxy?.server || '默认网络')}</div>${proxyStatus(a)}</td>
         <td class="mono">${esc(a.id)}</td>
-        <td>${badge}${cool}${miss}</td>
+        <td>${badge}${cool}${miss}${twin}</td>
         <td>${expiryBadge(a)}</td>
         <td>${quotaBadge(a)}</td>
         <td><label class="switch" title="${a.enabled ? '点击禁用' : '点击启用'}"><input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAcc('${a.id}', this.checked)"><span class="slider"></span></label></td>
@@ -326,12 +328,13 @@ async function testProxy(){
     const label = value => value === true ? '已确认' : value === false ? '未通过' : '未确认';
     const lines = ['代理连通：' + label(r.proxy_reachable)];
     if (r.exit_ip) lines.push('出口 IP：' + r.exit_ip);
+    if ('exit_ip_stable' in r) lines.push(r.exit_ip_stable ? '出口 IP 固定：已确认' : '出口 IP 固定：未通过');
     if ('session_ok' in r) lines.push('Muse 会话：' + label(r.session_ok));
     if (r.workspace_status) lines.push('工作区状态：' + r.workspace_status);
     if (r.message) lines.push(r.message);
     if (proxyAccountId === id) {
       $('proxyResult').textContent = lines.join('\n');
-      $('proxyResult').style.color = r.ok ? 'var(--ok)' : 'var(--warn)';
+      $('proxyResult').style.color = r.ok && r.exit_ip_stable !== false ? 'var(--ok)' : 'var(--warn)';
     }
     await loadPool();
   }catch(e){
