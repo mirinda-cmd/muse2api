@@ -7,12 +7,12 @@ function renderSettings(d) {
   for (const el of settingInputs()) {
     const value = d.settings[el.name], own = d.overridden.includes(el.name);
     if (el.type === 'checkbox') el.checked = !!value; else el.value = value;
-    el.title = own ? '已在此修改；启动默认值：' + settingText(d.defaults[el.name]) : '';
+    el.title = own ? '已在此修改；启动默认值：' + settingText(d.defaults[el.name], el) : '';
   }
   $('liveSettingsReset').style.display = d.overridden.length ? '' : 'none';
   $('noiseMissing').style.display = d.noise_available ? 'none' : '';
 }
-const settingText = v => typeof v === 'boolean' ? (v ? '开' : '关') : String(v);
+const settingText = (v, el) => typeof v === 'boolean' ? (v ? '开' : '关') : [...(el.options || [])].find(o => o.value === v)?.text ?? String(v);
 
 async function loadSettings() {
   try { renderSettings(await api('/admin/settings')); } catch (e) { /* 未登录时由顶部横幅提示 */ }
@@ -50,6 +50,6 @@ function renderTransport(t, pool) {
     : t.noise_paused_sec ? `直连连续失败，暂时改用 Chromium，约 ${Math.ceil(t.noise_paused_sec / 60)} 分钟后重试` : '直连 Muse，不启动浏览器';
   $('transportJobs').textContent = `直连 ${t.jobs.noise} · 浏览器 ${t.jobs.browser} · 直连失败改用浏览器 ${t.jobs.fallback}`;
   $('transportFallback').textContent = t.last_fallback
-    ? new Date(t.last_fallback.at * 1000).toLocaleString() + ' · ' + window.t(t.last_fallback.reason) : '—';
+    ? fmtTime(t.last_fallback.at) + ' · ' + window.t(t.last_fallback.reason) : '—';
   if (pool) $('poolCapacity').textContent = `空闲账号 ${pool.idle} / ${pool.usable} · 视频可用 ${pool.video_idle} · 槽位 ${pool.slots_active} / ${pool.slots}`;
 }

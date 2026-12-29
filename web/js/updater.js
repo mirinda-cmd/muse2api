@@ -48,18 +48,18 @@ async function loadRepoStatus(force){
         ? (s.has_update ? 'Update available' : s.up_to_date === true ? 'Up to date' : 'Version status unconfirmed')
         : (s.has_update ? '有更新' : s.up_to_date === true ? '已是最新' : '版本状态待确认');
     badge.className = 'badge ' + (notify ? 'warn' : s.up_to_date === true ? 'ok' : 'mute');
-    badge.textContent = `${state} · ${lVer} (${s.local_sha || 'unknown'})`;
+    badge.textContent = `${state} · ${lVer} (${s.local_sha || '—'})`;
     topBtn.classList.toggle('updpill-alert', !!notify);
     topBtn.innerHTML = `📦 <span id="repoTopTxt">${esc(lVer)}${s.has_update && !notify ? '' : ' · ' + esc(state)}</span>`;
-    const bannerHighlights = LANG === 'en' ? (s.highlights_en || s.highlights) : s.highlights;
-    $('updBannerVer').textContent = rVer + ' (' + (s.remote_sha || 'unknown') + ')';
+    const bannerHighlights = LANG !== 'zh' ? (s.highlights_en || s.highlights) : s.highlights;
+    $('updBannerVer').textContent = rVer + ' (' + (s.remote_sha || '—') + ')';
     $('updBannerMsg').textContent = s.managed_deployment
       ? (LANG === 'en' ? 'Rebuild and switch the configured image to update.' : '请从配置的仓库分支重建并切换镜像。')
       : ((bannerHighlights || [])[0] || s.remote_msg || state);
     banner.classList.toggle('show', !!notify && !!s.remote_sha);
-    desc.innerHTML = `${LANG === 'en' ? 'Installed version: ' : '当前已部署版本：'}<code>${esc(lVer)}</code>（Commit: <code>${esc(s.local_sha || '—')}</code>） · ` +
+    desc.innerHTML = `${LANG === 'en' ? 'Installed version: ' : '当前已部署版本：'}<code>${esc(lVer)}</code>（提交 <code>${esc(s.local_sha || '—')}</code>） · ` +
       `${LANG === 'en' ? 'Update source: ' : '更新来源：'}<a href="${esc(s.repo_url)}" target="_blank">${esc(s.repo_url)}</a> / <code>${esc(s.repo_ref || 'main')}</code><br>` +
-      `${LANG === 'en' ? 'Remote version: ' : '远端版本：'}<code>${esc(s.remote_version || '未知')}</code>（Commit: <code>${esc(s.remote_sha || '—')}</code>）` +
+      `${LANG === 'en' ? 'Remote version: ' : '远端版本：'}<code>${esc(s.remote_version || '未知')}</code>（提交 <code>${esc(s.remote_sha || '—')}</code>）` +
       (s.check_error ? `<br>${esc(s.check_error)}` : '') +
       (s.managed_deployment ? '<br>此实例通过镜像部署，更新需从上述分支构建并切换容器。' : '');
     for (const id of ['btnRepoPull', 'btnBannerUpgrade']) {
@@ -67,7 +67,7 @@ async function loadRepoStatus(force){
     }
 
     let html = '';
-    const highlights = (LANG === 'en' && Array.isArray(s.highlights_en) && s.highlights_en.length) ? s.highlights_en : s.highlights;
+    const highlights = (LANG !== 'zh' && Array.isArray(s.highlights_en) && s.highlights_en.length) ? s.highlights_en : s.highlights;
     if (Array.isArray(highlights) && highlights.length){
       html += `<div style="margin-bottom:8px"><b style="color:var(--text)">✨ 当前版本核心特性 (${esc(rVer)})：</b><ul style="margin:4px 0 0 18px;padding:0;color:var(--muted)">` +
         highlights.map(h => `<li>${esc(h)}</li>`).join('') + `</ul></div>`;
@@ -87,9 +87,7 @@ async function loadRepoStatus(force){
 
 async function upgradeNow(){
   if (_lastRepoStatus?.managed_deployment) return toast('此实例通过镜像部署，请从配置的仓库分支更新容器', 'warn');
-  const upgradePrompt = (LANG === 'en' ? 'Update and restart from ' : '确定从 ')
-    + (_lastRepoStatus?.repo_url || '') + ' / ' + (_lastRepoStatus?.repo_ref || 'main')
-    + (LANG === 'en' ? '?' : ' 更新并重启服务吗？');
+  const upgradePrompt = `确定从 ${_lastRepoStatus?.repo_url || ''} / ${_lastRepoStatus?.repo_ref || 'main'} 更新并重启服务吗？`;
   if (!confirm(upgradePrompt)) return;
   const btn1 = $('btnRepoPull'), btn2 = $('btnBannerUpgrade');
   if (btn1) { btn1.disabled = true; btn1.innerHTML = '<span class="spin"></span>正在在线更新…'; }
@@ -157,12 +155,14 @@ async function loadStatus(){
       $('pSvc').innerHTML = '<span class="led"></span>服务 <b>待登录</b>';
     } else {
       $('pSvc').className = 'pill off';
-      $('pSvc').innerHTML = '<span class="led"></span>服务 <b>' + esc(e.message).slice(0,28) + '</b>';
+      $('pSvc').innerHTML = '<span class="led"></span>服务 <b>' + esc(t(e.message).split(/[，,;；(]/)[0].slice(0,40)) + '</b>';
     }
   }
 }
 
-function refreshAll(){ loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false); }
+function refreshAll(){
+  loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false);
+}
 
 refreshAll();
 setInterval(() => {

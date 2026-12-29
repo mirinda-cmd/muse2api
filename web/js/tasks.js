@@ -12,6 +12,8 @@ function _normTaskStatus(st){
   return st || '';
 }
 
+const taskStatusText = st => ({succeeded: '已完成', processing: '处理中', queued: '排队中', failed: '失败'})[_normTaskStatus(st)] || st;
+
 function updateTaskStats(ts){
   let done = 0, run = 0, queue = 0, fail = 0;
   for (const item of ts){
@@ -108,7 +110,7 @@ function renderTasks(){
     if (item.result && item.result.url){
       out = `<a class="task-res-link" href="${esc(item.result.url)}" target="_blank">查看结果 ↗</a>${item.result.bytes ? ` <span class="mono">${fmtBytes(item.result.bytes)}</span>` : ''}`;
     } else if (item.error){
-      out = `<span style="color:var(--bad)">${esc(item.error).slice(0,120)}</span>`;
+      out = `<span style="color:var(--bad)" title="${esc(item.error)}">${esc(t(item.error).slice(0,120))}</span>`;
     }
     const kindBadge = item.kind === 'video'
       ? '<span class="badge info">视频</span>'
@@ -116,8 +118,8 @@ function renderTasks(){
     return `<tr>
       <td class="mono"><b style="color:var(--text)">${esc(item.id)}</b>${item.account ? `<br><small>${esc(accountText)} · #${item.attempt || 1}</small>` : ''}</td>
       <td>${kindBadge}</td>
-      <td><span class="ellip" title="${esc(item.prompt)}">${esc(item.prompt)}</span></td>
-      <td><span class="badge ${cls}">${esc(item.status)}</span></td>
+      <td data-no-i18n><span class="ellip" title="${esc(item.prompt)}">${esc(item.prompt)}</span></td>
+      <td><span class="badge ${cls}">${esc(taskStatusText(item.status))}</span></td>
       <td class="mono">${taskDuration(item)}</td>
       <td class="mono">${fmtTime(item.created_at)}</td>
       <td>${out}</td>

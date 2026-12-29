@@ -661,6 +661,7 @@
       <select id="langSel" class="langsel" data-no-i18n onchange="setLang(this.value)" title="Language / 语言">
         <option value="zh">中文</option>
         <option value="en">English</option>
+        <option value="vi">Tiếng Việt</option>
       </select>
     </div>
   </div>
@@ -1006,7 +1007,7 @@
               </div>
               <div class="viz-popup">
                 <div class="viz-popup-hd"><span class="viz-ok-dot"></span>muse2api</div>
-                <div class="viz-popup-btn">Read &amp; Import</div>
+                <div class="viz-popup-btn">读取并导入</div>
               </div>
             </div>
           </div>
@@ -1163,7 +1164,7 @@
           <button class="danger mini" onclick="clearTasks()">清空全部</button>
         </div>
       </div>
-      <div class="hint">生视频是异步任务，状态会从 queued → processing → succeeded / failed。</div>
+      <div class="hint">生视频是异步任务，状态依次为：排队中 → 处理中 → 已完成 / 失败。</div>
 
       <div class="filter-bar">
         <div class="search-box">
@@ -1625,14 +1626,1123 @@ claude mcp add --transport http muse <span class="s">"BASE/mcp"</span> --header 
   </form>
 </dialog>
 
+
 <script>
+/* Vietnamese, plus strings that only exist in this fork. Kept out of i18n.js so upstream changes merge cleanly.
+ * Loaded before i18n.js. tests/test_admin_i18n_coverage.py fails when a string on the page has no translation. */
+/* 中文 → [English, Tiếng Việt] */
+const I18N_LOCAL = {
+  "连接正常": ["Healthy", "Hoạt động tốt"],
+  "代理池": ["Proxies", "Proxy"],
+  "未指定协议时使用": ["Protocol when the address has none", "Giao thức khi địa chỉ không ghi rõ"],
+  "粘贴 host:port:user:password 或 host:port 后选择 HTTP 或 SOCKS5；完整链接保留原协议。": ["Paste host:port:user:password or host:port, then choose HTTP or SOCKS5. Full URLs keep their own protocol.", "Dán host:port:user:password hoặc host:port rồi chọn HTTP hay SOCKS5. Đường dẫn đầy đủ giữ nguyên giao thức của nó."],
+  "浏览器登录": ["Browser login", "Đăng nhập qua trình duyệt"],
+  "在本机打开独立浏览器窗口并自行登录。打开窗口不代表已验证账号或导入凭据。": ["Opens a separate browser window on this computer so you can sign in yourself. Opening the window neither verifies the account nor imports its cookies.", "Mở một cửa sổ trình duyệt riêng trên máy này để bạn tự đăng nhập. Mở cửa sổ chưa có nghĩa là tài khoản đã được kiểm tra hay nhập Cookie."],
+  "新窗口标签": ["Name for the new window", "Tên cho cửa sổ mới"],
+  "打开浏览器": ["Open browser", "Mở trình duyệt"],
+  "在此设备上打开 Muse": ["Open Muse on this device", "Mở Muse trên thiết bị này"],
+  "搜索": ["Search", "Tìm kiếm"],
+  "全部状态": ["All statuses", "Mọi trạng thái"],
+  "已验证": ["Verified", "Đã xác minh"],
+  "未检测": ["Unchecked", "Chưa kiểm tra"],
+  "不可用": ["Unavailable", "Không khả dụng"],
+  "上一页": ["Previous", "Trước"],
+  "下一页": ["Next", "Sau"],
+  "管理 HTTP、SOCKS5 代理、连通状态与账号绑定。": ["Manage HTTP and SOCKS5 proxies, their connection status and the accounts that use them.", "Quản lý proxy HTTP và SOCKS5, trạng thái kết nối và tài khoản dùng proxy."],
+  "添加代理": ["Add proxies", "Thêm proxy"],
+  "每行一个代理地址": ["One proxy address per line", "Mỗi dòng một địa chỉ proxy"],
+  "添加到代理池": ["Add proxies", "Thêm vào danh sách"],
+  "已保存代理": ["Saved proxies", "Proxy đã lưu"],
+  "已隔离": ["Quarantined", "Đã cách ly"],
+  "名称 / 地址": ["Name / address", "Tên / địa chỉ"],
+  "连通状态": ["Connection status", "Trạng thái kết nối"],
+  "延迟": ["Latency", "Độ trễ"],
+  "最后检测": ["Last check", "Kiểm tra gần nhất"],
+  "定期检测仅确认网络连通性；账号会话状态独立检测。": ["Periodic checks only confirm that the proxy can be reached. Account sessions are checked separately.", "Kiểm tra định kỳ chỉ xác nhận proxy kết nối được. Phiên của tài khoản được kiểm tra riêng."],
+  "绑定已验证代理": ["Assign a checked proxy", "Gán proxy đã kiểm tra"],
+  "选择账号（可多选）": ["Select accounts (you can pick several)", "Chọn tài khoản (có thể chọn nhiều)"],
+  "绑定所选账号": ["Assign to selected accounts", "Gán cho tài khoản đã chọn"],
+  "进行中的任务结束后才能修改绑定。": ["A proxy can only be changed once the account's running tasks have finished.", "Chỉ đổi được proxy khi tài khoản không còn tác vụ đang chạy."],
+  "代理：": ["Proxy: ", "Proxy: "],
+  "没有符合条件的账号": ["No matching accounts", "Không có tài khoản nào khớp"],
+  "● 已验证": ["● Verified", "● Đã xác minh"],
+  "● 不可用": ["● Unavailable", "● Không khả dụng"],
+  "新账号": ["New account", "Tài khoản mới"],
+  "没有符合条件的代理": ["No matching proxies", "Không có proxy nào khớp"],
+  "选择代理": ["Select a proxy", "Chọn proxy"],
+  "代理名称": ["Proxy name", "Tên proxy"],
+  "删除此代理？": ["Delete this proxy?", "Xóa proxy này?"],
+  "请输入代理": ["Enter a proxy address", "Hãy nhập địa chỉ proxy"],
+  "代理已保存": ["Proxy saved", "Đã lưu proxy"],
+  "请选择代理和账号": ["Select a proxy and at least one account", "Hãy chọn proxy và tài khoản"],
+  "已更新账号绑定": ["Proxy assigned", "Đã gán proxy cho tài khoản"],
+  "浏览器已打开，等待手动登录": ["Browser open, waiting for you to sign in", "Đã mở trình duyệt, chờ bạn đăng nhập"],
+  "已超时": ["Timed out", "Hết thời gian chờ"],
+  "已关闭": ["Closed", "Đã đóng"],
+  "已取消": ["Cancelled", "Đã hủy"],
+  "正在清理": ["Cleaning up", "Đang dọn dẹp"],
+  "关闭": ["Close", "Đóng"],
+  "修改代理名称": ["Rename proxy", "Đổi tên proxy"],
+  "留空时只显示代理地址。": ["Leave empty to show only the proxy address.", "Để trống thì chỉ hiện địa chỉ proxy."],
+  "分配给账号": ["Assign to accounts", "Gán cho tài khoản"],
+  "搜索账号…": ["Search accounts…", "Tìm tài khoản…"],
+  "搜索账号": ["Search accounts", "Tìm tài khoản"],
+  "当前代理": ["Current proxy", "Proxy hiện tại"],
+  "多个账号共用一个代理时，Muse 会看到它们来自同一个 IP。": ["When several accounts share one proxy, Muse sees them coming from the same IP.", "Khi nhiều tài khoản dùng chung một proxy, Muse sẽ thấy chúng đến từ cùng một IP."],
+  "在单独的浏览器窗口里自己登录 muse.ai，再把登录状态存入账号。": ["Sign in to muse.ai yourself in a separate browser window, then save that session to an account.", "Bạn tự đăng nhập muse.ai trong một cửa sổ trình duyệt riêng, rồi lưu phiên đó vào tài khoản."],
+  "选择账号": ["Choose an account", "Chọn tài khoản"],
+  "新账号名称（可选）": ["Name for the new account (optional)", "Tên tài khoản mới (không bắt buộc)"],
+  "窗口会出现在运行本程序的电脑上。": ["The window appears on the computer that runs this app.", "Cửa sổ sẽ hiện trên máy đang chạy ứng dụng này."],
+  "在该窗口登录 muse.ai": ["Sign in to muse.ai in that window", "Đăng nhập muse.ai trong cửa sổ đó"],
+  "登录完成后先不要关闭窗口，回到这里。": ["Once signed in, leave the window open and come back here.", "Đăng nhập xong, cứ để cửa sổ mở và quay lại đây."],
+  "保存登录状态": ["Save the session", "Lưu phiên đăng nhập"],
+  "登录状态存入账号后，窗口会自动关闭。": ["The window closes by itself once the session is saved to the account.", "Lưu phiên vào tài khoản xong, cửa sổ sẽ tự đóng."],
+  "关闭窗口": ["Close window", "Đóng cửa sổ"],
+  "我已登录，保存": ["I'm signed in, save", "Tôi đã đăng nhập, lưu lại"],
+  "检测账号": ["Check account", "Kiểm tra tài khoản"],
+  "还没有代理": ["No proxies yet", "Chưa có proxy nào"],
+  "添加后会自动检测能否连通，通过后就可以分配给账号。": ["New proxies are checked automatically. Once a proxy connects, you can assign it to accounts.", "Proxy mới thêm sẽ được tự động kiểm tra. Kết nối được thì bạn có thể gán cho tài khoản."],
+  "搜索地址、用户名、账号…": ["Search address, username, account…", "Tìm địa chỉ, tên đăng nhập, tài khoản…"],
+  "搜索代理": ["Search proxies", "Tìm proxy"],
+  "按连通状态筛选": ["Filter by connection status", "Lọc theo trạng thái kết nối"],
+  "使用账号": ["Used by", "Tài khoản đang dùng"],
+  "检测": ["Check", "Kiểm tra"],
+  "分配": ["Assign", "Gán"],
+  "即将自动检测": ["Automatic check soon", "Sắp tự động kiểm tra"],
+  "已使用此代理": ["Already on this proxy", "Đang dùng proxy này"],
+  "这些代理都已在列表中": ["These proxies are already in the list", "Các proxy này đã có trong danh sách"],
+  "代理已禁用，启用后才能检测": ["The proxy is disabled. Enable it before checking.", "Proxy đang tắt, hãy bật lên rồi kiểm tra."],
+  "代理已禁用，启用并检测通过后才能分配": ["The proxy is disabled. Enable it and pass a check before assigning.", "Proxy đang tắt, hãy bật và kiểm tra đạt rồi mới gán được."],
+  "代理无法连通，检测通过后才能分配": ["The proxy cannot connect. It must pass a check before you can assign it.", "Proxy không kết nối được, phải kiểm tra đạt mới gán được."],
+  "请先检测代理，通过后才能分配": ["Check the proxy first. It must pass before you can assign it.", "Hãy kiểm tra proxy trước, đạt rồi mới gán được."],
+  "仍有账号使用此代理，无法删除": ["Accounts still use this proxy, so it cannot be deleted.", "Vẫn còn tài khoản dùng proxy này nên không xóa được."],
+  "无法连接代理，或用户名、密码有误": ["Cannot connect, or the username or password is wrong", "Không kết nối được, hoặc sai tên đăng nhập, mật khẩu"],
+  "代理地址、用户名或密码格式有误，请逐行检查": ["A proxy address, username or password is not valid. Check each line.", "Có địa chỉ, tên đăng nhập hoặc mật khẩu proxy sai định dạng, hãy xem lại từng dòng."],
+  "代理数量已达上限": ["The proxy limit has been reached", "Đã đạt số lượng proxy tối đa"],
+  "无法读取已保存的代理数据，请检查数据文件": ["The saved proxy data cannot be read. Check the data file.", "Không đọc được dữ liệu proxy đã lưu, hãy kiểm tra tệp dữ liệu."],
+  "代理已不存在，请刷新列表": ["The proxy no longer exists. Refresh the list.", "Proxy không còn tồn tại, hãy làm mới danh sách."],
+  "正在检测此代理，请稍候": ["This proxy is already being checked. Please wait.", "Proxy này đang được kiểm tra, hãy chờ một chút."],
+  "检测期间代理被修改，请重新检测": ["The proxy changed during the check. Check it again.", "Proxy bị thay đổi trong lúc kiểm tra, hãy kiểm tra lại."],
+  "代理检测通过后才能分配": ["The proxy must pass a check before you can assign it.", "Proxy phải kiểm tra đạt mới gán được."],
+  "账号已不存在，请刷新列表": ["The account no longer exists. Refresh the list.", "Tài khoản không còn tồn tại, hãy làm mới danh sách."],
+  "账号列表已变化，请重试": ["The account list changed. Try again.", "Danh sách tài khoản vừa thay đổi, hãy thử lại."],
+  "请在运行本程序的电脑上打开管理页面，才能使用浏览器登录": ["Open this admin page on the computer that runs the app to use browser login.", "Hãy mở trang quản trị này ngay trên máy đang chạy ứng dụng để đăng nhập qua trình duyệt."],
+  "运行本程序的电脑没有桌面环境，无法打开浏览器窗口": ["The computer that runs the app has no desktop, so it cannot open a browser window.", "Máy đang chạy ứng dụng không có màn hình desktop nên không mở được cửa sổ trình duyệt."],
+  "该账号的代理已禁用或已隔离，请先更换代理": ["This account's proxy is disabled or quarantined. Change the proxy first.", "Proxy của tài khoản này đang tắt hoặc bị cách ly, hãy đổi proxy trước."],
+  "打开的登录窗口过多，请先关闭一个": ["Too many login windows are open. Close one first.", "Đang mở quá nhiều cửa sổ đăng nhập, hãy đóng bớt một cửa sổ."],
+  "该账号已经打开了登录窗口，请先关闭它": ["This account already has a login window open. Close it first.", "Tài khoản này đang có cửa sổ đăng nhập mở sẵn, hãy đóng cửa sổ đó trước."],
+  "没有找到可用的浏览器": ["No usable browser was found", "Không tìm thấy trình duyệt nào dùng được"],
+  "设置中的登录网址不受支持": ["The configured login address is not supported", "Địa chỉ đăng nhập trong cấu hình không được hỗ trợ"],
+  "无法打开浏览器窗口，请重试": ["The browser window could not be opened. Try again.", "Không mở được cửa sổ trình duyệt, hãy thử lại."],
+  "登录窗口已关闭": ["The login window is closed", "Cửa sổ đăng nhập đã đóng"],
+  "尚未检测到登录，请先在打开的窗口中登录 muse.ai": ["Not signed in yet. Sign in to muse.ai in the open window first.", "Chưa thấy đăng nhập. Hãy đăng nhập muse.ai trong cửa sổ vừa mở trước."],
+  "使用该账号的代理：": ["Uses this account's proxy:", "Dùng proxy của tài khoản:"],
+  "使用默认网络，不经过代理。": ["Uses the default network, without a proxy.", "Dùng mạng mặc định, không qua proxy."],
+  "登录状态已保存，建议现在检测一次账号": ["Session saved. Check the account now to make sure it works.", "Đã lưu phiên đăng nhập. Nên kiểm tra tài khoản ngay một lần."],
+  "等待超时，窗口已关闭，登录状态没有保存": ["Time ran out. The window was closed and no session was saved.", "Hết thời gian chờ, cửa sổ đã đóng và phiên chưa được lưu."],
+  "窗口已关闭，登录状态没有保存": ["The window is closed. No session was saved.", "Cửa sổ đã đóng, phiên đăng nhập chưa được lưu."],
+  "正在关闭窗口…": ["Closing the window…", "Đang đóng cửa sổ…"],
+  "窗口没有正常打开，请重试": ["The window did not open properly. Try again.", "Cửa sổ không mở được bình thường, hãy thử lại."],
+  "正在读取登录状态…": ["Reading the session…", "Đang đọc phiên đăng nhập…"],
+  "正在打开…": ["Opening…", "Đang mở…"],
+  "完成": ["Done", "Xong"],
+  "稍后再保存": ["Save later", "Để sau"],
+  "已添加新账号": ["New account added", "Đã thêm tài khoản mới"],
+  "已更新账号的登录状态": ["Account session updated", "Đã cập nhật phiên đăng nhập của tài khoản"],
+  "用浏览器登录": ["Log in with a browser", "Đăng nhập qua trình duyệt"],
+  "导入时使用代理（可选）": ["Use proxies for this import (optional)", "Dùng proxy khi nhập (không bắt buộc)"],
+  "导入时按顺序循环分配，每个账号固定使用一个代理。": ["Proxies are assigned in turn as accounts are imported. Each account keeps one proxy.", "Proxy được gán lần lượt cho các tài khoản được nhập. Mỗi tài khoản dùng cố định một proxy."],
+  "代理列表（每行一个）": ["Proxy list (one per line)", "Danh sách proxy (mỗi dòng một proxy)"],
+  "修改现有账号的代理": ["Change proxies of existing accounts", "Đổi proxy của các tài khoản đã có"],
+  "以下按钮会用上面的列表修改所有已启用账号，修改前会再次确认。": ["Both buttons use the list above to change every enabled account. You will be asked to confirm first.", "Cả hai nút đều dùng danh sách trên để đổi proxy của tất cả tài khoản đang bật. Bạn sẽ được hỏi lại trước khi đổi."],
+  "分配给所有已启用账号": ["Assign to all enabled accounts", "Gán cho tất cả tài khoản đang bật"],
+  "所有已启用账号切换到下一个代理": ["Move all enabled accounts to the next proxy", "Chuyển tất cả tài khoản đang bật sang proxy kế tiếp"],
+  "搜索账号、ID 或代理…": ["Search account, ID or proxy…", "Tìm tài khoản, ID hoặc proxy…"],
+  "最后使用": ["Last used", "Dùng lần cuối"],
+  "按状态筛选": ["Filter by status", "Lọc theo trạng thái"],
+  "请先输入代理列表": ["Enter the proxy list first", "Hãy nhập danh sách proxy trước"],
+  "切换代理至少需要两个代理": ["Switching needs at least two proxies", "Cần ít nhất hai proxy để chuyển"],
+  "没有已启用账号": ["No enabled accounts", "Không có tài khoản nào đang bật"],
+  "（按 hatch_vml 约 2 天寿命推算，未取到精确 expires）": [" (estimated from the ~2-day hatch_vml lifetime; exact expiry not available)", " (ước tính theo thời hạn khoảng 2 ngày của hatch_vml, chưa có thời điểm chính xác)"],
+  "（VM 租约 / 登录会话实测最早到期时间）": [" (earliest measured expiry of the VM lease or login session)", " (mốc hết hạn sớm nhất của VM hoặc phiên đăng nhập)"],
+  "已就绪": ["ready", "sẵn sàng"],
+  "账号代理已停用或连接失败，请在代理页面检查": ["The account's proxy is disabled or cannot connect. Check it on the proxy page.", "Proxy của tài khoản đang tắt hoặc không kết nối được, hãy kiểm tra ở trang proxy"],
+  "账号标签需为 1–200 个字符": ["The account label must be 1–200 characters", "Nhãn tài khoản phải dài từ 1 đến 200 ký tự"],
+  "账号 ID 无效": ["Invalid account ID", "ID tài khoản không hợp lệ"],
+  "该账号的代理配置无效": ["This account's proxy settings are not valid", "Cấu hình proxy của tài khoản này không hợp lệ"],
+  "登录窗口已关闭，请重新打开": ["The login window is closed. Open it again.", "Cửa sổ đăng nhập đã đóng, hãy mở lại"],
+  "暂时无法读取登录窗口，请等几秒后重试": ["The login window cannot be read yet. Wait a few seconds and try again.", "Chưa đọc được cửa sổ đăng nhập, hãy đợi vài giây rồi thử lại"],
+  "浏览器窗口未能完全清理": ["The browser window was not fully cleaned up", "Chưa dọn sạch được cửa sổ trình duyệt"],
+  "修改代理地址或用户名后，请重新输入代理密码": ["Enter the proxy password again after changing its address or username", "Hãy nhập lại mật khẩu proxy sau khi đổi địa chỉ hoặc tên đăng nhập"],
+  "部分账号正在执行任务或检测，请稍后再修改代理": ["Some accounts are running a task or a check. Change their proxies later.", "Một số tài khoản đang chạy tác vụ hoặc đang kiểm tra, hãy đổi proxy sau"],
+  "账号列表已修改，请刷新后重试": ["The account list changed. Refresh and try again.", "Danh sách tài khoản đã thay đổi, hãy làm mới rồi thử lại"],
+  /* 页面固定文字 / page text */
+  "主导航": ["Main navigation", "Menu chính"],
+  "获取方式": ["Import methods", "Cách lấy Cookie"],
+  "可选的网关路由缓存（不是登录必要项）": ["Optional gateway routing cache (not needed to log in)", "Bộ nhớ đệm định tuyến, không bắt buộc (không cần để đăng nhập)"],
+  "可选设备标识（匿名访客也有，不是登录凭证）": ["Optional device ID (anonymous visitors have it too; not a login credential)", "Mã thiết bị, không bắt buộc (khách chưa đăng nhập cũng có, không phải thông tin đăng nhập)"],
+  "读取并导入": ["Read and import", "Read and import"],
+  "按类型筛选": ["Filter by type", "Lọc theo loại"],
+  "开始日期": ["Start date", "Từ ngày"],
+  "结束日期": ["End date", "Đến ngày"],
+  "每页数量": ["Files per page", "Số tệp mỗi trang"],
+  "每页条数": ["Tasks per page", "Số tác vụ mỗi trang"],
+  "删除选中": ["Delete selected", "Xóa tệp đã chọn"],
+  "生视频是异步任务，状态依次为：排队中 → 处理中 → 已完成 / 失败。": ["Videos are made in the background; the status goes Queued → Processing → Succeeded / Failed.", "Video được tạo ở chế độ nền, trạng thái lần lượt là: Đang xếp hàng → Đang xử lý → Hoàn thành / Thất bại."],
+  "代理列表（可选，每行一个）": ["Proxy list (optional, one per line)", "Danh sách proxy (không bắt buộc, mỗi dòng một proxy)"],
+  "导入账号时依次循环分配代理。每个账号在请求执行期间使用固定代理。": ["Proxies are handed out in turn as accounts are imported. Each account keeps its own proxy for every request.", "Khi nhập, các proxy được chia lần lượt cho từng tài khoản. Mỗi tài khoản luôn dùng cố định một proxy."],
+  "分配给已启用账号": ["Assign to enabled accounts", "Gán cho tài khoản đang bật"],
+  "切换下一代理": ["Switch to the next proxy", "Chuyển sang proxy kế tiếp"],
+  "○ 未检测": ["○ Unchecked", "○ Chưa kiểm tra"],
+  "你的API_KEY": ["YOUR_API_KEY", "API_KEY_CỦA_BẠN"],
+  "从未": ["Never", "Chưa dùng"],
+  /* 提示与对话框 / toasts and dialogs */
+  "无法连接服务，请检查网络，或稍后再试": ["Cannot reach the service. Check the network or try again later", "Không kết nối được với dịch vụ, hãy kiểm tra mạng hoặc thử lại sau"],
+  "过期的账号无法生成，请重新登录一次（约 30 秒）。": ["Expired accounts cannot generate; please log in again (about 30 seconds).", "Tài khoản hết hạn không tạo được nội dung, hãy đăng nhập lại (khoảng 30 giây)."],
+  "建议现在重新登录一次，避免生成时突然失败。": ["Log in again now to avoid sudden failures while generating.", "Nên đăng nhập lại ngay để tránh lỗi giữa chừng."],
+  "· 免密✓": ["· auto-renew ✓", "· tự gia hạn ✓"],
+  "已确认": ["confirmed", "đạt"],
+  "未通过": ["failed", "không đạt"],
+  "未确认": ["unconfirmed", "chưa rõ"],
+  /* 版本与更新 / updates */
+  "同版本，提交不同": ["Same version, different commit", "Cùng phiên bản, khác commit"],
+  "有更新": ["Update available", "Có bản mới"],
+  "已是最新": ["Up to date", "Mới nhất"],
+  "版本状态待确认": ["Version status unconfirmed", "Chưa rõ có bản mới"],
+  "（提交": [" (commit", " (commit"],
+  "） · 更新来源：": [") · Update source: ", ") · Nguồn cập nhật: "],
+  "） · Update source:": [") · Update source:", ") · Nguồn cập nhật:"],
+  "更新来源：": ["Update source: ", "Nguồn cập nhật: "],
+  "远端版本：": ["Remote version: ", "Phiên bản trên kho: "],
+  "请从配置的仓库分支重建并切换镜像。": ["Rebuild and switch the configured image to update.", "Hãy dựng lại image từ nhánh đã cấu hình rồi chuyển sang image mới."],
+  "此实例通过镜像部署，更新需从上述分支构建并切换容器。": ["This instance is deployed from an image: build the branch above and switch the container to update.", "Bản này chạy bằng image: muốn cập nhật, hãy dựng image từ nhánh ở trên rồi thay container."],
+  "此实例通过镜像部署，请从配置的仓库分支更新容器": ["This instance is deployed from an image; update the container from the configured branch", "Bản này chạy bằng image, hãy cập nhật container từ nhánh đã cấu hình"],
+  "此实例通过镜像部署，请从配置的仓库分支构建并更新容器": ["This instance is deployed from an image; build the configured branch and update the container", "Bản này chạy bằng image, hãy dựng image từ nhánh đã cấu hình rồi cập nhật container"],
+  "，服务正在重启，就绪后将自动刷新页面…": ["; the service is restarting and the page will refresh when it is ready…", "; dịch vụ đang khởi động lại, trang sẽ tự tải lại khi sẵn sàng…"],
+  "远端提交读取失败": ["Could not read the remote commits", "Không đọc được commit trên kho"],
+  "远端版本文件读取失败": ["Could not read the remote version file", "Không đọc được tệp phiên bản trên kho"],
+  "仍有任务排队或运行，请等待任务完成后更新": ["Tasks are still queued or running; update once they have finished", "Vẫn còn tác vụ đang chờ hoặc đang chạy, hãy cập nhật sau khi xong"],
+  "无法确认远端目标提交，未执行更新": ["The target commit could not be confirmed; nothing was updated", "Không xác nhận được commit cần cập nhật, chưa thay đổi gì"],
+  "排队": ["Queued", "Chờ"],
+  "生成": ["Generating", "Tạo"],
+  "总计": ["Total", "Tổng"],
+  /* 服务端错误 / server errors */
+  "API key 无效或缺失 (需提供 x-api-key 或 Authorization: Bearer)": ["Missing or invalid API key (send x-api-key or Authorization: Bearer)", "Thiếu hoặc sai API Key (cần gửi x-api-key hoặc Authorization: Bearer)"],
+  "没有可用的生成账号，请检查账号池": ["No account can generate right now; check the accounts page", "Không có tài khoản nào tạo được nội dung, hãy kiểm tra trang Tài khoản"],
+  "本次任务没有其他可用账号": ["No other account is available for this task", "Không còn tài khoản nào khác cho tác vụ này"],
+  "排队时限已到，尚未开始生成；请稍后重试或调整独立排队时限": ["The queue time ran out before generation started; retry later or raise the queue timeout", "Đã hết thời gian chờ trong hàng đợi mà chưa bắt đầu tạo; hãy thử lại sau hoặc tăng thời gian chờ tối đa"],
+  "指定账号的视频处于冷却中，请稍后再试": ["Video is paused for the chosen account; try again later", "Tài khoản được chọn đang tạm nghỉ video, hãy thử lại sau"],
+  "暂无未冷却的可用视频账号，请稍后再试或导入新账号": ["Every video account is paused; try again later or import another account", "Mọi tài khoản đều đang tạm nghỉ video, hãy thử lại sau hoặc nhập thêm tài khoản"],
+  "该任务还没有可用的图片文件": ["This task has no image file yet", "Tác vụ này chưa có tệp ảnh"],
+  "该任务还没有可用的视频文件": ["This task has no video file yet", "Tác vụ này chưa có tệp video"],
+  "该任务不是视频任务": ["This is not a video task", "Đây không phải tác vụ video"],
+  "只支持 generateContent、streamGenerateContent 与 countTokens": ["Only generateContent, streamGenerateContent and countTokens are supported", "Chỉ hỗ trợ generateContent, streamGenerateContent và countTokens"],
+  "contents 为空": ["contents is empty", "contents đang trống"],
+  "images 必须是数组": ["images must be an array", "images phải là một mảng"],
+  "请使用单个代理或代理列表，不能同时提交": ["Send either one proxy or a proxy list, not both", "Chỉ gửi một proxy hoặc một danh sách proxy, không gửi cả hai"],
+  "账号 ID 不能重复": ["Account IDs must be unique", "ID tài khoản không được trùng nhau"],
+  "切换代理至少需要两个不同的代理": ["Switching needs at least two different proxies", "Cần ít nhất hai proxy khác nhau để chuyển"],
+  "部分账号不存在，请刷新账号列表": ["Some accounts no longer exist; refresh the account list", "Một số tài khoản không còn tồn tại, hãy làm mới danh sách tài khoản"],
+  "账号正在执行任务或检测，请稍后再导入": ["The account is running a task or check; import it later", "Tài khoản đang chạy tác vụ hoặc đang được kiểm tra, hãy nhập sau"],
+  "视频缩略图暂不可用": ["The video thumbnail is not available right now", "Tạm thời chưa có ảnh thu nhỏ của video"],
+  "另一路并行生成已先出片，本路已取消": ["The other parallel attempt finished first; this one was cancelled", "Lượt tạo song song kia đã xong trước nên lượt này được hủy"],
+  "生成时限已到（不含排队时间），已停止等待": ["The generation time limit was reached (queue time excluded); stopped waiting", "Đã hết thời gian tạo (không tính lúc chờ trong hàng đợi), dừng chờ"],
+  "生成准备超时（不含排队时间），尚未发送本次提示词": ["Preparing the generation took too long (queue time excluded); the prompt was not sent", "Chuẩn bị tạo quá lâu (không tính lúc chờ trong hàng đợi), lời nhắc chưa được gửi"],
+  "等待对话并发槽位超时": ["Timed out waiting for a free chat slot", "Chờ quá lâu mà không có lượt trò chuyện trống"],
+  "找不到设置入口（Settings／設定／设置）": ["The Settings entry was not found on the Muse page", "Không tìm thấy mục cài đặt trên trang Muse"],
+  "浏览器未连接，无法创建独立账号会话；未回退共享标签页": ["The browser is not connected, so a separate account session could not be created", "Trình duyệt chưa kết nối nên không tạo được phiên riêng cho tài khoản"],
+  "无法创建该账号的独立浏览器会话；未回退共享标签页或直连": ["Could not create a separate browser session for this account; no shared tab or direct connection was used instead", "Không tạo được phiên trình duyệt riêng cho tài khoản này. Hệ thống không tự chuyển sang kết nối trực tiếp."],
+  "Chromium 未返回独立上下文 ID": ["Chromium returned no browser context ID", "Chromium không trả về ID của phiên trình duyệt riêng"],
+  "Chromium 未返回独立页面 ID": ["Chromium returned no page ID", "Chromium không trả về ID của trang riêng"],
+  "MUSE2API_TRANSPORT=noise 需要 cryptography 库，请执行 pip install -r requirements.txt": ["MUSE2API_TRANSPORT=noise needs the cryptography package; run pip install -r requirements.txt", "MUSE2API_TRANSPORT=noise cần thư viện cryptography, hãy chạy pip install -r requirements.txt"],
+  "Muse 未建立视频任务线程，页面在提交结束后持续无响应（已提前停止等待）": ["Muse did not start the video task and the page stayed silent after submitting (stopped waiting early)", "Muse không bắt đầu tác vụ video và trang không phản hồi sau khi gửi (đã dừng chờ sớm)"],
+  "Muse 未建立生成会话 (404)": ["Muse did not start a generation session (404)", "Muse không mở được phiên tạo nội dung (404)"],
+  "页面只返回了本次上传的参考素材，未出现新的生成结果": ["Muse only showed the uploaded reference files; no new result appeared", "Muse chỉ trả lại tệp tham chiếu vừa tải lên, không có kết quả mới"],
+  "任务已取消": ["Task cancelled", "Tác vụ đã bị hủy"],
+  "会话认证失败 (/api/hatch/token HTTP 401)，请在官网确认登录后重新导入 cookie": ["Session authentication failed (/api/hatch/token HTTP 401); confirm you are logged in on muse.ai and re-import the cookies", "Phiên đăng nhập không hợp lệ (/api/hatch/token HTTP 401). Hãy đăng nhập trên muse.ai rồi nhập lại Cookie."],
+  "会话认证失败 (额度接口 HTTP 401)，请在官网确认登录后重新导入 cookie": ["Session authentication failed (quota request, HTTP 401); confirm you are logged in on muse.ai and re-import the cookies", "Phiên đăng nhập không hợp lệ (đọc hạn mức, HTTP 401). Hãy đăng nhập trên muse.ai rồi nhập lại Cookie."],
+  /* 参考素材 / reference files */
+  "参考图必须是 URL、Data URL、本地图片或有效 Base64": ["A reference image must be a URL, a data URL, a local image or valid Base64", "Ảnh tham chiếu phải là URL, Data URL, ảnh trên máy chủ hoặc Base64 hợp lệ"],
+  "参考图 Data URL 格式无效": ["The reference image data URL is malformed", "Data URL của ảnh tham chiếu sai định dạng"],
+  "参考图 Data URL 编码无效": ["The reference image data URL has invalid encoding", "Data URL của ảnh tham chiếu mã hóa không hợp lệ"],
+  "参考图域名未解析到地址": ["The reference image's domain does not resolve", "Không tìm thấy địa chỉ của tên miền chứa ảnh tham chiếu"],
+  "参考图重定向次数过多": ["The reference image redirects too many times", "Ảnh tham chiếu chuyển hướng quá nhiều lần"],
+  "参考图重定向仅允许有效的 http(s) URL": ["Reference image redirects must lead to a valid http(s) URL", "Ảnh tham chiếu chỉ được chuyển hướng tới URL http(s) hợp lệ"],
+  "参考图地址被拒绝：仅允许公网地址；如确需私网抓取，请显式设置 MUSE2API_REF_IMAGE_PRIVATE_FETCH=1": ["Reference image address refused: only public addresses are allowed. To fetch from a private network, set MUSE2API_REF_IMAGE_PRIVATE_FETCH=1", "Địa chỉ ảnh tham chiếu bị từ chối: chỉ chấp nhận địa chỉ công khai. Nếu thật sự cần lấy từ mạng nội bộ, hãy đặt MUSE2API_REF_IMAGE_PRIVATE_FETCH=1"],
+  "参考图本地路径被拒绝；如确需读取服务器文件，请显式设置 MUSE2API_REF_IMAGE_LOCAL_FILES=1": ["Local reference image paths are refused. To read files on the server, set MUSE2API_REF_IMAGE_LOCAL_FILES=1", "Không chấp nhận đường dẫn ảnh trên máy chủ. Nếu thật sự cần, hãy đặt MUSE2API_REF_IMAGE_LOCAL_FILES=1"],
+  "找不到上传控件，已停止生成": ["The upload control was not found on the Muse page; generation stopped", "Không tìm thấy nút tải tệp lên trên trang Muse, đã dừng tạo"],
+  "附加参考素材失败，已停止生成": ["Could not attach the reference files; generation stopped", "Không đính kèm được tệp tham chiếu, đã dừng tạo"],
+  "无法确认参考视频时长，请提供带有效时长信息的 MP4/MOV/WebM/3GP 文件": ["The length of the reference video could not be read; use an MP4/MOV/WebM/3GP file with valid duration data", "Không đọc được thời lượng video tham chiếu, hãy dùng tệp MP4/MOV/WebM/3GP có thông tin thời lượng"],
+  /* One-Tap 免密续签 / One-Tap renewal */
+  "账号缺少 __Host-hatch_one_tap 免密凭据，无法自动免密续签": ["The account has no __Host-hatch_one_tap cookie, so it cannot renew its session automatically", "Tài khoản thiếu Cookie __Host-hatch_one_tap nên không tự gia hạn phiên được"],
+  "One-Tap /restart 未返回有效 csrf_token": ["One-Tap /restart returned no valid csrf_token", "One-Tap /restart không trả về csrf_token hợp lệ"],
+  "One-Tap /restart 返回非 JSON": ["One-Tap /restart returned non-JSON data", "One-Tap /restart trả về dữ liệu không phải JSON"],
+  "One-Tap /saved-accounts 返回非 JSON": ["One-Tap /saved-accounts returned non-JSON data", "One-Tap /saved-accounts trả về dữ liệu không phải JSON"],
+  "One-Tap 免密卡片不可用或已失效，请在官网重新登录一次": ["The One-Tap login is unavailable or no longer valid; log in on muse.ai once", "Đăng nhập One-Tap không dùng được hoặc đã hết hiệu lực, hãy đăng nhập lại trên muse.ai"],
+  "One-Tap 免密续签未下发新 hatch_sess": ["One-Tap renewal returned no new hatch_sess", "Gia hạn One-Tap không trả về hatch_sess mới"],
+  "One-Tap 免密续签需二次验证 (2FA)": ["One-Tap renewal needs two-factor verification (2FA)", "Gia hạn One-Tap cần xác minh hai bước (2FA)"],
+  "账号需在官网确认重新激活 (reactivation_required)": ["The account must be reactivated on muse.ai (reactivation_required)", "Tài khoản cần được kích hoạt lại trên muse.ai (reactivation_required)"],
+  "账号代理认证失败 (HTTP 407)，One-Tap 免密续签中止": ["Account proxy authentication failed (HTTP 407); One-Tap renewal stopped", "Proxy của tài khoản từ chối đăng nhập (HTTP 407), đã dừng gia hạn One-Tap"],
+  /* 账号备注 / account notes */
+  "已手动解除视频冷却": ["Video cooldown cleared by hand", "Đã bỏ tạm nghỉ video thủ công"],
+  "会话已失效，请重新登录": ["The session is no longer valid; log in again", "Phiên đã hết hiệu lực, hãy đăng nhập lại"],
+  "地区限制": ["region restricted", "khu vực bị giới hạn"],
+  "当前地区不支持视频生成": ["Video generation is not supported in this region", "Khu vực hiện tại không hỗ trợ tạo video"],
+  /* 上游英文提示对应的中文，见 I18N_SERVER_ZH / Chinese for the server's English messages */
+  "代理地址格式不正确，请使用 http://host:port、socks5://host:port 或 socks5h://host:port": ["Use http://host:port, socks5://host:port or socks5h://host:port", "Địa chỉ proxy chưa đúng, hãy dùng dạng http://host:port, socks5://host:port hoặc socks5h://host:port"],
+  "代理链接格式不正确，请使用 http://user:password@host:port 或 socks5://user:password@host:port": ["Invalid proxy URL; use http://user:password@host:port or socks5://user:password@host:port", "Địa chỉ proxy chưa đúng, hãy dùng dạng http://user:password@host:port hoặc socks5://user:password@host:port"],
+  "代理用户名和密码只能使用拉丁字符": ["Proxy usernames and passwords may only contain Latin characters", "Tên đăng nhập và mật khẩu proxy chỉ được dùng ký tự Latin không dấu"],
+  "图片队列已满，请稍后重试": ["The image queue is full; retry later", "Hàng đợi tạo ảnh đã đầy, hãy thử lại sau"],
+};
+
+const I18N_LOCAL_PATTERNS = [
+  ["通过代理访问测试网站失败 \\(HTTP (\\d+)\\)", "The test site refused the request through this proxy (HTTP $1)", "Trang thử từ chối kết nối qua proxy này (HTTP $1)"],
+  ["(\\d+) 分钟后自动检测", "Next automatic check in $1 min", "Tự động kiểm tra sau $1 phút"],
+  ["(\\d+) 小时后自动检测", "Next automatic check in $1 h", "Tự động kiểm tra sau $1 giờ"],
+  ["第 (\\d+) / (\\d+) 页，共 (\\d+) 个代理", "Page $1 of $2, $3 proxies in total", "Trang $1 / $2, tổng $3 proxy"],
+  ["有 (\\d+) 个账号正在使用此代理，禁用后这些账号将暂停使用。确定禁用吗？", "Accounts using this proxy: $1. They cannot be used while it is disabled. Disable it?", "Có $1 tài khoản đang dùng proxy này. Tắt proxy thì các tài khoản đó cũng tạm ngừng hoạt động. Vẫn tắt?"],
+  ["确定删除代理「(.*)」？", "Delete proxy “$1”?", "Xóa proxy “$1”?"],
+  ["已添加 (\\d+) 个代理，稍后自动检测", "Proxies added: $1. They will be checked automatically.", "Đã thêm $1 proxy, hệ thống sẽ tự kiểm tra trong giây lát"],
+  ["已选择 (\\d+) 个账号", "Accounts selected: $1", "Đã chọn $1 tài khoản"],
+  ["其中 (\\d+) 个会更换现有代理", "($1 will switch from another proxy)", "($1 tài khoản sẽ đổi proxy đang dùng)"],
+  ["已把代理分配给 (\\d+) 个账号，请重新检测这些账号", "Accounts now using this proxy: $1. Check them again.", "Đã gán proxy cho $1 tài khoản, hãy kiểm tra lại các tài khoản này"],
+  ["剩余 (\\d+:\\d+)", "$1 left", "Còn $1"],
+  ["一次最多添加 (\\d+) 个代理", "You can add up to $1 proxies at a time", "Mỗi lần chỉ thêm được tối đa $1 proxy"],
+  ["第 (\\d+) / (\\d+) 页 · 共 (\\d+) 个账号", "Page $1 / $2 · $3 accounts", "Trang $1 / $2 · $3 tài khoản"],
+  ["代理：(.*)", "Proxy: $1", "Proxy: $1", [1]],
+  ["会话 (\\d+)d", "Session $1d", "Phiên: $1 ngày"],
+  ["会话 (\\d+)d · 免密✓", "Session $1d · One-Tap\u00a0✓", "Phiên: $1 ngày · One-Tap\u00a0✓"],
+  ["24h视频: (\\d+)条", "24h video: $1", "Video 24 giờ: $1"],
+  ["⏳ 冷却 (.*)", "⏳ Cooldown $1", "⏳ Tạm nghỉ $1"],
+  ["与 (.+) 是同一账号", "Same account as $1", "Trùng với $1"],
+  ["当前租约到期：([^\\n（]*)(（[^\\n]*）)?", "Current lease expires: $1$2", "Hạn hiện tại: $1$2", [2]],
+  ["登录会话 \\(hatch_sess\\)：([^\\n]*)", "Login session (hatch_sess): $1", "Phiên đăng nhập (hatch_sess): $1"],
+  ["免密续签令牌 \\(One-Tap\\)：([^\\n]*)", "Passwordless renewal token (One-Tap): $1", "Token gia hạn không cần mật khẩu (One-Tap): $1", [1]],
+  ["原因：(.*)", "Reason: $1", "Lý do: $1", [1]],
+  ["确认修改 (\\d+) 个已启用账号的代理？", "Change the proxy of $1 enabled account(s)?", "Đổi proxy của $1 tài khoản đang bật?"],
+  ["已更新 (\\d+) 个账号的代理，请重新测试", "Changed the proxy of $1 account(s); please test them again", "Đã đổi proxy của $1 tài khoản, hãy kiểm tra lại"],
+  ["代理分配失败：(.*)", "Proxy assignment failed: $1", "Gán proxy thất bại: $1", [1]],
+  /* 页面 / page */
+  ["共 (\\d+) 条任务", "$1 tasks in total", "Tổng $1 tác vụ"],
+  ["筛选出 (\\d+) / (\\d+) 条任务", "Showing $1 of $2 tasks", "Khớp bộ lọc: $1 / $2 tác vụ"],
+  ["共 (\\d+) 个文件", "$1 files in total", "Tổng $1 tệp"],
+  ["筛选出 (\\d+) / (\\d+) 个文件", "Showing $1 of $2 files", "Khớp bộ lọc: $1 / $2 tệp"],
+  ["包含 (\\d+) 个文件：(.*)", "Contains $1 files: $2", "Gồm $1 tệp: $2"],
+  ["删除选中 \\((\\d+)\\)", "Delete selected ($1)", "Xóa $1 tệp đã chọn"],
+  ["(排队|生成|总计) ([\\d.]+)s", "$1 $2s", "$1 $2s", [1]],
+  ["实际生成时限：视频 (\\d+) 秒 · 图片 (\\d+) 秒", "Time limits: video $1s · image $2s", "Thời gian tạo tối đa: video $1 giây · ảnh $2 giây"],
+  ["已更新账号绑定 \\((\\d+)\\)", "Proxy assigned to $1 account(s)", "Đã gán proxy cho $1 tài khoản"],
+  ["(.*) · (浏览器已打开，等待手动登录|已超时|已关闭|已取消|正在清理|失败)", "$1 · $2", "$1 · $2", [2]],
+  /* 额度 / quota */
+  ["计划：Free plan(.*)", "Plan: Free$1", "Gói: Miễn phí$1", [1]],
+  ["Free · 已用 ([\\d.?]+)%", "Free · $1% used", "Miễn phí · đã dùng $1%"],
+  ["额外代币：剩 (.*?)(?: tokens left)?（已用 (.*?)%）", "Extra tokens: $1 left ($2% used)", "Token bổ sung: còn $1 (đã dùng $2%)"],
+  ["额度：Free plan，周用量已用 (.*?)%(，额外剩 .*)?", "Quota: Free, weekly usage $1% used$2", "Hạn mức: Miễn phí, đã dùng $1% trong tuần$2", [2]],
+  ["额度：(.*?)，周用量已用 ([^%]*)%(.*)", "Quota: $1, weekly usage $2% used$3", "Hạn mức: $1, đã dùng $2% trong tuần$3", [1, 3]],
+  ["，额外剩 (.*?)(?: tokens left)?", ", $1 extra tokens left", ", còn thêm $1 token"],
+  ["额外剩 (.*) 代币", "$1 extra tokens left", "Còn thêm $1 token"],
+  ["查询 (.*)", "checked $1", "Đã kiểm tra $1", [1]],
+  ["近24小时滚动视频完成数(.+)", "Completed videos in rolling 24h window$1", "Số video đã tạo xong trong 24 giờ qua$1", [1]],
+  ["([✓✗] )(.*?)(；额度读取失败：.*|；额度已刷新：.*)", "$1$2$3", "$1$2$3", [2, 3]],
+  ["；额度读取失败：(.*)", "; quota read failed: $1", "; không đọc được hạn mức: $1", [1]],
+  ["；额度已刷新：(.*?)%", "; quota refreshed: $1% used", "; đã làm mới hạn mức: đã dùng $1%"],
+  ["(.*)；额度缓存未更新", "$1; quota cache not updated", "$1; vẫn giữ số liệu hạn mức cũ", [1]],
+  ["(.*)；额度读取失败", "$1; quota read failed", "$1; không đọc được hạn mức", [1]],
+  ["额度接口未返回有效用量 \\(HTTP (\\d+)\\)", "Muse returned no usable quota data (HTTP $1)", "Muse không trả về số liệu hạn mức (HTTP $1)"],
+  ["额度接口网络请求失败 \\((.*?)\\)", "The quota request failed ($1)", "Không gọi được phần hạn mức của Muse ($1)"],
+  /* 有效期与代理 / expiry and proxies */
+  ["另有 (\\d+) 个即将过期（(.*)）", "$1 more expiring soon ($2)", "thêm $1 tài khoản sắp hết hạn ($2)", [2]],
+  ["，([^、。]*)。过期的账号无法生成，请重新登录一次（约 30 秒）。", ": $1. Expired accounts cannot generate; please log in again (about 30 seconds).", ": $1. Tài khoản hết hạn không tạo được nội dung, hãy đăng nhập lại (khoảng 30 giây)."],
+  ["，(?!另有 \\d)(.*[、等].*)。过期的账号无法生成，请重新登录一次（约 30 秒）。", ": $1. Expired accounts cannot generate; please log in again (about 30 seconds).", ": $1. Tài khoản hết hạn không tạo được nội dung, hãy đăng nhập lại (khoảng 30 giây).", [1]],
+  ["(.*)、(.*) 等 (\\d+) 个", "$1, $2… ($3 accounts in total)", "$1, $2… (tổng $3 tài khoản)", [1]],
+  ["(\\d+) 个附件、(\\d+) 字提示词", "$1 attachment(s) and $2 characters of text", "$1 tệp đính kèm và $2 ký tự"],
+  ["(\\d+) 个附件", "$1 attachment(s)", "$1 tệp đính kèm"],
+  ["(\\d+) 字提示词", "$1 characters of text", "$1 ký tự"],
+  ["([^、，。；：！？（）:\\n]+)、([^、，。；：！？（）:\\n]+)、([^、，。；：！？（）:\\n]+)、([^、，。；：！？（）:\\n]+)", "$1, $2, $3, $4", "$1, $2, $3, $4"],
+  ["([^、，。；：！？（）:\\n]+)、([^、，。；：！？（）:\\n]+)、([^、，。；：！？（）:\\n]+)", "$1, $2, $3", "$1, $2, $3"],
+  ["([^、，。；：！？（）:\\n]+)、([^、，。；：！？（）:\\n]+)", "$1, $2", "$1, $2"],
+  ["代理连通：([^\\n]*)", "Proxy connectivity: $1", "Kết nối proxy: $1", [1]],
+  ["Muse 会话：([^\\n]*)", "Muse session: $1", "Phiên Muse: $1", [1]],
+  ["工作区状态：assigned", "Workspace: ready", "Không gian làm việc: sẵn sàng"],
+  /* 版本与更新 / updates */
+  ["(同版本，提交不同|有更新|已是最新|版本状态待确认) · (.*)", "$1 · $2", "$1 · $2", [1]],
+  ["(v\\S+) · (同版本，提交不同|有更新|已是最新|版本状态待确认)", "$1 · $2", "$1 · $2", [2]],
+  ["(远端提交读取失败); (远端版本文件读取失败)", "$1; $2", "$1; $2", [1, 2]],
+  ["确定从 (.*) 更新并重启服务吗？", "Update and restart from $1?", "Cập nhật từ $1 rồi khởi động lại dịch vụ?"],
+  ["✓ (.*?)(，服务正在重启，就绪后将自动刷新页面…)", "✓ $1$2", "✓ $1$2", [1, 2]],
+  ["已安装版本 (.+)", "Installed version $1", "Đã cài phiên bản $1"],
+  ["下载更新包失败 \\(HTTP (\\d+)\\)", "Could not download the update package (HTTP $1)", "Không tải được gói cập nhật (HTTP $1)"],
+  /* 账号备注 / account notes */
+  ["⏳ 视频(?:地区受限|地区)冷却至 (.*?)（24h已出 (\\d+) 条）:\\s*(.*)", "⏳ Video paused until $1, region restricted ($2 made in 24 h): $3", "⏳ Tạm nghỉ video đến $1 do khu vực bị giới hạn (đã tạo $2 video trong 24 giờ): $3", [3]],
+  ["⏳ 视频7天额度冷却至 (.*?)（24h已出 (\\d+) 条）:\\s*(.*)", "⏳ Video paused until $1, 7-day quota used up ($2 made in 24 h): $3", "⏳ Tạm nghỉ video đến $1 do hết hạn mức 7 ngày (đã tạo $2 video trong 24 giờ): $3", [3]],
+  ["⏳ 视频额度冷却至 (.*?)（24h已出 (\\d+) 条）:\\s*(.*)", "⏳ Video paused until $1, quota used up ($2 made in 24 h): $3", "⏳ Tạm nghỉ video đến $1 do hết hạn mức (đã tạo $2 video trong 24 giờ): $3", [3]],
+  ["⏳ 视频超时冷却至 (.*?)（24h已出 (\\d+) 条）:\\s*(.*)", "⏳ Video paused until $1 after a timeout ($2 made in 24 h): $3", "⏳ Tạm nghỉ video đến $1 do tạo quá lâu (đã tạo $2 video trong 24 giờ): $3", [3]],
+  ["额度受限: (.*)", "Quota limited: $1", "Hết hạn mức: $1", [1]],
+  ["过载期间任务超时: (.*)", "Task timed out while Muse was overloaded: $1", "Tác vụ quá thời gian lúc Muse quá tải: $1", [1]],
+  ["会话正常(?: · 免密续签30天) \\(VM: (.*?)\\)", "Session OK · login renewed for 30 days (VM: $1)", "Phiên bình thường · đã gia hạn đăng nhập 30 ngày (VM: $1)"],
+  ["会话正常\\S* \\(VM: (.*?)\\)", "Session OK (VM: $1)", "Phiên bình thường (VM: $1)"],
+  ["会话有效 · 免密续签30天 · 自动保活 \\(VM: (.*?)\\)", "Session valid · login renewed for 30 days · auto keep-alive (VM: $1)", "Phiên hợp lệ · đã gia hạn đăng nhập 30 ngày · tự động duy trì phiên (VM: $1)"],
+  ["会话有效 · \\S*自动保活 \\(VM: (.*?)\\)", "Session valid · auto keep-alive (VM: $1)", "Phiên hợp lệ · tự động duy trì phiên (VM: $1)"],
+  ["代理异常: Account proxy is disabled or quarantined.*", "Proxy error: the account's proxy is disabled or quarantined", "Lỗi proxy: proxy của tài khoản đang tắt hoặc bị cách ly"],
+  /* 提示词要求 Muse 写在回复开头的错误代码 / error codes that video prompts ask Muse for */
+  ...[
+    ["QUOTA_7D", "7-day quota used up", "hết hạn mức 7 ngày"],
+    ["QUOTA_24H", "24-hour quota used up", "hết hạn mức 24 giờ"],
+    ["QUOTA", "quota used up", "hết hạn mức"],
+    ["REGION", "region not supported", "khu vực không được hỗ trợ"],
+    ["BUSY", "service overloaded", "dịch vụ quá tải"],
+    ["POLICY", "refused by content policy", "bị từ chối do chính sách nội dung"],
+  ].flatMap(([code, en, vi]) => [
+    ["模型未生成媒体，仅返回文本: \\[MUSE_ERR:" + code + "\\]\\s*(.*)", "Muse made nothing (" + en + ") $1", "Muse không tạo được (" + vi + ") $1", [1]],
+    ["\\[MUSE_ERR:" + code + "\\]\\s*(.*)", "(" + en + ") $1", "(" + vi + ") $1", [1]],
+  ]),
+  /* Muse 的结果 / what Muse answered（模型自由回答的文字保持原样） */
+  ["账号视频/媒体额度已耗尽: (.*)", "The account's video/media quota is used up: $1", "Tài khoản đã hết hạn mức tạo ảnh, video: $1", [1]],
+  ["Muse 媒体服务暂时不可用（上游过载/503），本次未生成媒体: (.*)", "Muse's media service is temporarily unavailable (overloaded/503); nothing was generated: $1", "Dịch vụ tạo ảnh, video của Muse tạm thời quá tải (503), lần này chưa tạo được: $1", [1]],
+  ["单账号返回异常或触发风控拦截（已切换账号重试）: (.*)", "This account returned an error or was blocked by risk control (retried with another account): $1", "Tài khoản này trả về lỗi hoặc bị kiểm soát rủi ro (đã chuyển sang tài khoản khác để thử lại): $1"],
+  ["模型宣称成品已生成但超过 (\\d+) 秒未出现媒体附件，终止等待并重试: (.*)", "Muse said the file was ready, but nothing appeared within $1 s; stopped waiting and retried: $2", "Muse báo đã tạo xong nhưng sau $1 giây vẫn chưa thấy tệp, dừng chờ và thử lại: $2"],
+  ["模型宣称成品已生成但未出现媒体附件，终止等待并重试: (.*)", "Muse said the file was ready, but nothing appeared; stopped waiting and retried: $1", "Muse báo đã tạo xong nhưng không thấy tệp, dừng chờ và thử lại: $1"],
+  ["提示词没有发出去（(.*) 仍在输入框里），终止等待并换号重试", "The prompt was not sent ($1 still in the input box); stopped waiting and retried with another account", "Lời nhắc chưa được gửi đi (còn $1 trong ô nhập), dừng chờ và thử lại bằng tài khoản khác", [1]],
+  ["提示词未确认送达后端（(.*)），终止等待并重试", "Delivery of the prompt to Muse was not confirmed ($1); stopped waiting and retried", "Chưa chắc lời nhắc đã tới Muse ($1), dừng chờ và thử lại"],
+  ["重连 Muse 会话失败: (.*)", "Could not reconnect to the Muse session: $1", "Không kết nối lại được với phiên Muse: $1", [1]],
+  ["(.*)；备用的 Chromium 也无法启动 \\((.*?)\\)", "$1; the Chromium fallback could not start either ($2)", "$1; Chromium dự phòng cũng không khởi động được ($2)", [1]],
+  ["Noise 网关连接失败 \\((.*?)\\)", "Could not connect directly to Muse ($1)", "Không kết nối trực tiếp được với Muse ($1)"],
+  ["账号代理连接 Noise 网关失败 \\((.*?)\\)；未回退直连", "Could not connect to Muse through the account proxy ($1); direct fallback was not used", "Không kết nối được với Muse qua proxy của tài khoản ($1). Hệ thống không tự chuyển sang kết nối trực tiếp."],
+  ["/api/hatch/token 网络请求失败 \\((.*?)\\)", "/api/hatch/token network request failed ($1)", "Không gọi được /api/hatch/token ($1)"],
+  ["/api/session HTTP 200 未返回 assigned 会话（status=(.*?)）；工作区暂未分配，已保留.*", "/api/session HTTP 200 returned no assigned session (status=$1); the workspace is not ready yet and the new cookies from muse.ai were kept", "/api/session HTTP 200 không có phiên assigned (status=$1); không gian làm việc chưa sẵn sàng, đã giữ lại Cookie mới do muse.ai cấp"],
+  /* One-Tap */
+  ["One-Tap /(\\S+) 返回 HTTP (\\d+)", "One-Tap /$1 returned HTTP $2", "One-Tap /$1 trả về HTTP $2"],
+  ["One-Tap /(\\S+) 网络请求失败 \\((.*?)\\)", "One-Tap /$1 network request failed ($2)", "Không gọi được One-Tap /$1 ($2)"],
+  ["One-Tap 免密续签被拒 \\(HTTP (\\d+)\\)", "One-Tap renewal was refused (HTTP $1)", "Gia hạn One-Tap bị từ chối (HTTP $1)"],
+  ["One-Tap 免密续签不可用 \\((.*?)\\)", "One-Tap renewal is unavailable ($1)", "Không dùng được gia hạn One-Tap ($1)"],
+  ["账号代理请求 One-Tap /(\\S+) 失败 \\((.*?)\\)；未回退直连", "One-Tap /$1 failed through the account proxy ($2); direct fallback was not used", "Gọi One-Tap /$1 qua proxy của tài khoản thất bại ($2). Hệ thống không tự chuyển sang kết nối trực tiếp."],
+  /* 任务与参考素材 / tasks and reference files */
+  ["无可用渠道：(.*)", "No account available: $1", "Không có tài khoản sẵn sàng: $1", [1]],
+  ["当前可用账号的视频额度均在冷却中，最早于 (.*?) 自动恢复", "every account is paused for video; the first one is back at $1", "mọi tài khoản đều đang tạm nghỉ video, sớm nhất lúc $1 có lại"],
+  ["当前可用账号的视频额度均在冷却中，最早(.*?)（(.*?)）可重试，实际额度以 Muse 为准", "Every account is paused for video; try again in $1 ($2). The real quota is up to Muse", "Mọi tài khoản đều đang tạm nghỉ video, sớm nhất $1 ($2) có thể thử lại; hạn mức thực tế do Muse quyết định", [1]],
+  ["约 ([\\d.]+) 天后", "about $1 days", "khoảng $1 ngày nữa"],
+  ["约 ([\\d.]+) 小时后", "about $1 hours", "khoảng $1 giờ nữa"],
+  ["约 ([\\d.]+) 分钟后", "about $1 minutes", "khoảng $1 phút nữa"],
+  ["这份 cookie 属于账号 (.*)，请在登录了本账号的浏览器中重新导出", "These cookies belong to account $1; export them again from a browser signed in to this account", "Cookie này thuộc về tài khoản $1, hãy xuất lại từ trình duyệt đã đăng nhập đúng tài khoản này"],
+  ["(images\\[\\d+\\]): (.*)", "$1: $2", "$1: $2", [2]],
+  ["(\\S+)\\[(\\d+)\\] 不是有效素材引用", "$1[$2] is not a valid file reference", "$1[$2] không phải tệp tham chiếu hợp lệ"],
+  ["(\\S+)\\[(\\d+)\\] 文件类型不受支持（(.*?)）", "$1[$2] has an unsupported file type ($3)", "$1[$2] có loại tệp không được hỗ trợ ($3)"],
+  ["(\\S+)\\[(\\d+)\\] 超过 (\\d+) MiB 限制", "$1[$2] is over the $3 MiB limit", "$1[$2] vượt quá giới hạn $3 MiB"],
+  ["(\\S+) 必须是数组", "$1 must be an array", "$1 phải là một mảng"],
+  ["(\\S+) 不能与旧版单图字段同时使用", "$1 cannot be combined with the old single-image fields", "$1 không dùng chung được với các trường một ảnh kiểu cũ"],
+  ["参考素材最多 (\\d+) 个（当前 (\\d+) 个）", "At most $1 reference files are allowed ($2 given)", "Chỉ được tối đa $1 tệp tham chiếu (đang có $2)"],
+  ["参考素材最多 (\\d+) 个", "At most $1 reference files are allowed", "Chỉ được tối đa $1 tệp tham chiếu"],
+  ["参考素材总大小超过 (\\d+) MiB 限制", "The reference files exceed $1 MiB in total", "Tổng dung lượng tệp tham chiếu vượt quá $1 MiB"],
+  ["单个参考素材超过 (\\d+) MiB 限制", "A reference file is over the $1 MiB limit", "Một tệp tham chiếu vượt quá $1 MiB"],
+  ["参考文件类型不受支持（(.*?)）；支持图片、视频\\((.*?)\\)、音频\\((.*?)\\)与 PDF/Word", "Unsupported reference file type ($1); use images, video ($2), audio ($3) or PDF/Word", "Loại tệp tham chiếu không được hỗ trợ ($1); hãy dùng ảnh, video ($2), âm thanh ($3) hoặc PDF/Word"],
+  ["参考文件类型不受支持（(.*?)）；.*", "Unsupported reference file type ($1)", "Loại tệp tham chiếu không được hỗ trợ ($1)"],
+  ["参考图地址被拒绝：仅允许公网地址；.*", "Reference image address refused: only public addresses are allowed", "Địa chỉ ảnh tham chiếu bị từ chối: chỉ chấp nhận địa chỉ công khai"],
+  ["参考视频时长 (\\d+) 秒，超过 (\\d+) 秒限制", "The reference video is $1 s long; the limit is $2 s", "Video tham chiếu dài $1 giây, vượt quá giới hạn $2 giây"],
+  ["下载远程参考图失败: (.*)", "Could not download the reference image: $1", "Không tải được ảnh tham chiếu từ URL: $1"],
+  ["读取本地参考图失败: (.*)", "Could not read the local reference image: $1", "Không đọc được ảnh tham chiếu trên máy chủ: $1"],
+  ["第 (\\d+) 个参考素材读取失败，已停止生成", "Reference file $1 could not be read; generation stopped", "Không đọc được tệp tham chiếu số $1, đã dừng tạo"],
+  ["第 (\\d+) 个参考素材编码无效", "Reference file $1 has invalid encoding", "Tệp tham chiếu số $1 mã hóa không hợp lệ"],
+  ["参考素材上传未确认（(\\d+)/(\\d+)），已停止生成", "Upload of the reference files was not confirmed ($1/$2); generation stopped", "Chưa chắc tệp tham chiếu đã tải lên đủ ($1/$2), đã dừng tạo"],
+  ["参考素材被 Muse 拒绝（(\\d+)/(\\d+)）: (.*)", "Muse refused the reference files ($1/$2 attached): $3", "Muse từ chối tệp tham chiếu (đã nhận $1/$2): $3"],
+  ["上传参考素材失败 \\(HTTP (\\d+)\\)，已停止生成", "Uploading the reference files failed (HTTP $1); generation stopped", "Tải tệp tham chiếu lên thất bại (HTTP $1), đã dừng tạo"],
+];
+/* 与 I18N_EN 逐条对应 */
+const I18N_VI = {
+  "与 Muse 的连接": "Kết nối với Muse",
+  "直连省去浏览器，启动快、占内存少；只有在提示词还没发出时失败，才会改用 Chromium 重试。": "Kết nối trực tiếp không cần trình duyệt nên nhanh và ít tốn bộ nhớ hơn. Chỉ khi lỗi xảy ra trước lúc gửi lời nhắc, hệ thống mới chuyển sang Chromium để thử lại.",
+  "当前通道": "Kết nối đang dùng",
+  "本次启动以来的任务": "Tác vụ từ lúc khởi động",
+  "最近一次改用浏览器": "Lần gần nhất chuyển sang trình duyệt",
+  "账号与槽位": "Tài khoản và lượt chạy",
+  "缺少 cryptography 依赖，直连不可用。请执行 pip install -r requirements.txt 后重启。": "Thiếu thư viện cryptography nên không kết nối trực tiếp được. Hãy chạy pip install -r requirements.txt rồi khởi động lại.",
+  "全部通过 Chromium 浏览器": "Mọi kết nối đều qua trình duyệt Chromium",
+  "直连 Muse，不启动浏览器": "Kết nối trực tiếp với Muse, không mở trình duyệt",
+  "运行设置": "Cài đặt vận hành",
+  "保存后立即生效，不用重启；进行中的任务不受影响。": "Có hiệu lực ngay sau khi lưu, không cần khởi động lại. Tác vụ đang chạy không bị ảnh hưởng.",
+  "自动（直连优先）": "Tự động (ưu tiên kết nối trực tiếp)",
+  "只用直连": "Chỉ kết nối trực tiếp",
+  "只用浏览器": "Chỉ dùng trình duyệt",
+  "并发任务数": "Số tác vụ chạy cùng lúc",
+  "生图时限（秒）": "Thời gian tạo ảnh tối đa (giây)",
+  "视频时限（秒）": "Thời gian tạo video tối đa (giây)",
+  "对话时限（秒）": "Thời gian trò chuyện tối đa (giây)",
+  "服务过载重试次数": "Số lần thử lại khi Muse quá tải",
+  "媒体保留天数（0 为永久）": "Số ngày giữ ảnh và video (0 = mãi mãi)",
+  "任务记录上限（0 为不限）": "Số tác vụ lưu lại (0 = không giới hạn)",
+  "Muse 过载时用两个账号同时生成视频": "Dùng hai tài khoản cùng tạo một video khi Muse quá tải",
+  "对话附带思考过程": "Kèm phần suy luận trong câu trả lời",
+  "工具调用（实验性）": "Gọi công cụ (thử nghiệm)",
+  "估算 token 用量": "Ước tính số token đã dùng",
+  "已禁用的账号也保活": "Duy trì phiên cả với tài khoản đã tắt",
+  "保存设置": "Lưu cài đặt",
+  "恢复默认": "Khôi phục mặc định",
+  "没有改动": "Không có thay đổi",
+  "设置已保存并生效": "Đã lưu và áp dụng cài đặt",
+  "已恢复默认": "Đã khôi phục mặc định",
+  "把这里改过的设置全部恢复为环境变量里的值？": "Khôi phục mọi cài đặt đã sửa ở đây về giá trị trong biến môi trường?",
+  "JSON 结构化输出": "Đầu ra JSON có cấu trúc",
+  "Claude Code / Cursor 等智能体的生图、生视频工具": "Công cụ tạo ảnh và video cho các agent như Claude Code, Cursor",
+  "⚠️ 实验性": "⚠️ Thử nghiệm",
+  "6. MCP（给 Claude Code、Cursor 等智能体）": "6. MCP (cho Claude Code, Cursor và các agent khác)",
+  "查看 / 修改运行设置": "Xem / sửa cài đặt vận hành",
+  "/api/session 未返回 vm_id": "/api/session không trả về vm_id",
+  "/api/hatch/token 未返回有效 token": "/api/hatch/token không trả về token hợp lệ",
+  "Muse 工作区 VM 未响应 /health": "Máy ảo (VM) của Muse không phản hồi /health",
+  "提示词未被 Muse 接收": "Muse chưa nhận lời nhắc",
+  "该账号的 Muse 工作区 VM 已被停用，无法生成或对话": "Máy ảo (VM) Muse của tài khoản này đã bị vô hiệu hóa, không thể tạo nội dung hay trò chuyện",
+  "Muse 已结束本轮，但没有返回任何内容": "Muse đã trả lời xong nhưng không có nội dung nào",
+  "Muse 已结束本轮，但没有返回任何文字": "Muse đã trả lời xong nhưng không có văn bản nào",
+  "工具调用": "gọi công cụ",
+  "排队与生成时限": "Thời gian chờ và thời gian tạo",
+  "排队不占用生成时限。任务获得并发槽位和账号后开始计算生成时间；重试时等待账号也不计入。": "Thời gian chờ trong hàng đợi không tính vào thời gian tạo. Thời gian tạo chỉ bắt đầu khi tác vụ đã có lượt chạy và tài khoản; lúc chờ tài khoản để thử lại cũng không tính.",
+  "独立排队时限（秒，0 为不限）": "Thời gian chờ tối đa trong hàng đợi (giây, 0 = không giới hạn)",
+  "保存排队设置": "Lưu cài đặt hàng đợi",
+  "排队设置已保存": "Đã lưu cài đặt hàng đợi",
+  "播放视频": "Phát video",
+  "关闭预览": "Đóng xem trước",
+  "代理配置已保存，账号浏览器状态待测试": "Đã lưu proxy, cần kiểm tra lại tài khoản",
+  "代理地址或完整链接": "Địa chỉ proxy hoặc đường dẫn đầy đủ",
+  "可直接粘贴包含用户名和密码的 HTTP、SOCKS5 或 SOCKS5h 链接，立即测试，无需先保存。": "Có thể dán đường dẫn HTTP, SOCKS5 hoặc SOCKS5h có sẵn tên đăng nhập và mật khẩu, rồi kiểm tra ngay mà không cần lưu trước.",
+  "也可直接粘贴 IP:端口:用户名:密码，按 SOCKS5 处理；HTTP 代理请在最前面加 http://。": "Cũng có thể dán IP:cổng:tên đăng nhập:mật khẩu (được hiểu là SOCKS5). Với proxy HTTP, thêm http:// ở đầu.",
+  "出口 IP 固定：已确认": "IP đầu ra cố định: đạt",
+  "出口 IP 固定：未通过": "IP đầu ra cố định: không đạt",
+  "手动填写认证信息（可选）": "Tự nhập tên đăng nhập và mật khẩu (không bắt buộc)",
+  "测试连通性": "Kiểm tra kết nối",
+  "请输入代理链接": "Hãy nhập địa chỉ proxy",
+  "请输入代理链接或先保存该账号的代理": "Hãy nhập địa chỉ proxy hoặc lưu proxy cho tài khoản này trước",
+  "正在通过当前输入的代理检测出口与 Muse 会话…": "Đang kiểm tra IP đầu ra và phiên Muse qua proxy vừa nhập…",
+  "取消": "Hủy",
+  "http://proxy.example.com:8080 或 socks5://proxy.example.com:1080": "http://proxy.example.com:8080 hoặc socks5://proxy.example.com:1080",
+  "请先保存该账号的代理": "Hãy lưu proxy cho tài khoản này trước",
+  "账号正在执行任务或检测，请稍后再试": "Tài khoản đang chạy tác vụ hoặc đang được kiểm tra, hãy thử lại sau",
+  "账号正在执行任务或检测，请稍后再修改代理": "Tài khoản đang chạy tác vụ hoặc đang được kiểm tra, hãy đổi proxy sau",
+  "代理已修改，请重新测试": "Đã đổi proxy, hãy kiểm tra lại",
+  "请先保存该账号的 HTTP 代理": "Hãy lưu proxy HTTP cho tài khoản này trước",
+  "代理出口检测未成功，请检查代理连接或认证": "Chưa kiểm tra được IP đầu ra, hãy xem lại kết nối hoặc thông tin đăng nhập của proxy",
+  "代理出口与 Muse 会话检查通过；生成能力请使用账号测试和实际任务验证": "IP đầu ra và phiên Muse đều đạt. Để chắc chắn tạo được nội dung, hãy kiểm tra tài khoản và chạy thử một tác vụ.",
+  "代理可连接，但 Muse 会话认证失败，请重新导入 Cookie": "Proxy kết nối được nhưng phiên Muse không hợp lệ, hãy nhập lại Cookie",
+  "代理出口检测失败，请检查代理地址、认证和网络": "Kiểm tra IP đầu ra thất bại, hãy xem lại địa chỉ, thông tin đăng nhập của proxy và mạng",
+  "账号代理认证失败 (HTTP 407)，请检查代理用户名和密码": "Proxy của tài khoản từ chối đăng nhập (HTTP 407), hãy kiểm tra tên đăng nhập và mật khẩu proxy",
+  "账号代理认证失败 (HTTP 407)，未完成 VM 唤醒": "Proxy của tài khoản từ chối đăng nhập (HTTP 407), chưa đánh thức được máy ảo",
+  "账号代理认证失败 (HTTP 407)，未完成 VM 状态确认": "Proxy của tài khoản từ chối đăng nhập (HTTP 407), chưa xác nhận được trạng thái máy ảo",
+  "账号代理浏览器连接失败，请检查节点或认证；未回退直连": "Trình duyệt không kết nối được qua proxy của tài khoản, hãy kiểm tra máy chủ proxy hoặc thông tin đăng nhập. Hệ thống không tự chuyển sang kết nối trực tiếp.",
+  "代理未测试": "Proxy chưa kiểm tra",
+  "代理已连通": "Proxy kết nối được",
+  "代理未通过": "Proxy không kết nối được",
+  "代理未确认": "Proxy chưa rõ trạng thái",
+  "账号代理": "Proxy của tài khoản",
+  "该账号的浏览器、会话检测与保活使用同一代理。代理失败会报告错误，不会自动直连。": "Trình duyệt, việc kiểm tra và duy trì phiên của tài khoản này dùng chung một proxy. Nếu proxy lỗi, hệ thống báo lỗi chứ không tự kết nối trực tiếp.",
+  "连接方式": "Cách kết nối",
+  "默认网络": "Mạng mặc định",
+  "指定代理": "Dùng proxy riêng",
+  "代理": "Proxy",
+  "代理地址": "Địa chỉ proxy",
+  "代理用户名（可选）": "Tên đăng nhập proxy (không bắt buộc)",
+  "代理密码": "Mật khẩu proxy",
+  "支持 HTTP 与 SOCKS5（socks5/socks5h）代理及用户名/密码认证。127.0.0.1 指部署服务器，不是你的电脑。": "Hỗ trợ proxy HTTP và SOCKS5 (socks5/socks5h), có thể kèm tên đăng nhập và mật khẩu. 127.0.0.1 là máy chủ đang chạy dịch vụ, không phải máy tính của bạn.",
+  "密码不会回显。地址与用户名不变时，留空保留已保存密码；修改地址或用户名后请重新输入密码。": "Mật khẩu đã lưu không hiển thị lại. Nếu địa chỉ và tên đăng nhập không đổi, để trống là giữ mật khẩu cũ; nếu đổi thì hãy nhập lại mật khẩu.",
+  "账号正在执行任务时，请稍后再修改代理。保存后，下次请求使用新设置。": "Khi tài khoản đang chạy tác vụ, hãy chờ xong rồi mới đổi proxy. Thay đổi có hiệu lực từ yêu cầu tiếp theo.",
+  "测试已保存代理": "Kiểm tra proxy đã lưu",
+  "移除代理": "Gỡ proxy",
+  "代理已保存，下次请求生效": "Đã lưu proxy, có hiệu lực từ yêu cầu tiếp theo",
+  "代理已移除，恢复默认网络": "Đã gỡ proxy, quay về mạng mặc định",
+  "请先保存代理设置，再重新打开此窗口测试": "Hãy lưu proxy rồi mở lại cửa sổ này để kiểm tra",
+  "代理连通：已确认": "Kết nối proxy: đạt",
+  "代理连通：未通过": "Kết nối proxy: không đạt",
+  "代理连通：未确认": "Kết nối proxy: chưa rõ",
+  "Muse 会话：已确认": "Phiên Muse: đạt",
+  "Muse 会话：未通过": "Phiên Muse: không đạt",
+  "Muse 会话：未确认": "Phiên Muse: chưa rõ",
+  "账号或任务正在使用中，请稍后重试 (HTTP 409)": "Tài khoản hoặc tác vụ đang bận, hãy thử lại sau (HTTP 409)",
+  "muse2api · 账号池控制台": "muse2api · Quản lý tài khoản",
+  "Muse 网页额度 · 反代 API": "Dùng hạn mức Muse web qua API",
+  "GitHub 仓库": "Kho GitHub",
+  "查看官方仓库最新版本状态与更新通知": "Xem phiên bản mới nhất và thông báo cập nhật từ kho chính thức",
+  "版本检测": "Kiểm tra phiên bản",
+  "服务": "Dịch vụ",
+  "账号": "Tài khoản",
+  "浏览器": "Trình duyệt",
+  "自动刷新": "Tự động làm mới",
+  "粘贴 API Key": "Dán API Key",
+  "保存": "Lưu",
+  "检测到 muse2api 官方仓库发布了新版本更新！": "Kho chính thức của muse2api vừa có phiên bản mới!",
+  "新版本": "Phiên bản mới",
+  "⚡ 一键在线升级并重启": "⚡ Cập nhật và khởi động lại",
+  "查看更新内容": "Xem nội dung cập nhật",
+  "暂不提醒": "Bỏ qua bản này",
+  "仓库版本检测与更新": "Phiên bản và cập nhật",
+  "检测中…": "Đang kiểm tra…",
+  "⚡ 一键从 GitHub 在线更新并重启": "⚡ Cập nhật từ GitHub và khởi động lại",
+  "🔍 立即重新检测更新": "🔍 Kiểm tra cập nhật ngay",
+  "查看 GitHub 完整提交记录 ↗": "Xem toàn bộ lịch sử commit trên GitHub ↗",
+  "工作台": "Quản lý",
+  "生成与资产": "Tác vụ và thư viện",
+  "开发与集成": "Phát triển",
+  "账号池": "Tài khoản",
+  "获取 Cookie": "Lấy Cookie",
+  "任务记录": "Lịch sử tác vụ",
+  "媒体库": "Thư viện",
+  "接口测试": "Thử API",
+  "接入文档": "Tài liệu tích hợp",
+  "系统设置": "Cài đặt hệ thống",
+  "管理 Muse 账号、Cookie、额度与运行状态。": "Quản lý tài khoản Muse, Cookie, hạn mức và trạng thái hoạt động.",
+  "管理 API 接入地址、访问密钥与任务排队超时配置。": "Cài đặt địa chỉ API, khóa truy cập, thời gian chờ và cách vận hành.",
+  "更多操作": "Thao tác khác",
+  "点击启用": "Bấm để bật",
+  "点击禁用": "Bấm để tắt",
+  "关闭提示": "Đóng thông báo",
+  "安装浏览器扩展、手动复制或使用本机脚本导入 muse.ai 登录态。": "Nhập phiên đăng nhập muse.ai bằng tiện ích trình duyệt, sao chép thủ công hoặc script chạy trên máy.",
+  "● 推荐 · 零命令行 · 全平台": "● Nên dùng · Không cần gõ lệnh · Mọi hệ điều hành",
+  "去「方式三」粘贴导入 →": "Sang cách 3 để dán và nhập →",
+  "查看图片与视频生成任务的执行状态、耗时与结果。": "Theo dõi trạng thái, thời gian và kết quả của các tác vụ tạo ảnh, video.",
+  "总任务数": "Tổng tác vụ",
+  "已完成": "Hoàn thành",
+  "处理中": "Đang xử lý",
+  "排队中": "Đang xếp hàng",
+  "失败": "Thất bại",
+  "搜索任务 ID、提示词…": "Tìm theo ID, lời nhắc…",
+  "状态：全部": "Trạng thái: Tất cả",
+  "类型：全部": "Loại: Tất cả",
+  "重置": "Đặt lại",
+  "没有符合筛选条件的任务": "Không có tác vụ nào khớp bộ lọc",
+  "10 条/页": "10 / trang",
+  "20 条/页": "20 / trang",
+  "50 条/页": "50 / trang",
+  "查看结果 ↗": "Xem kết quả ↗",
+  "所有已生成并落盘的图片 / 视频，可直接预览、下载或复制链接给下游项目使用。": "Mọi ảnh và video đã tạo. Có thể xem trước, tải xuống hoặc sao chép đường dẫn để dùng trong dự án khác.",
+  "全部": "Tất cả",
+  "该分类下暂无媒体文件": "Chưa có tệp nào thuộc loại này",
+  "12 个/页": "12 / trang",
+  "24 个/页": "24 / trang",
+  "48 个/页": "48 / trang",
+  "去重新登录": "Đăng nhập lại",
+  "接入信息": "Thông tin kết nối",
+  "下游项目填这两个值": "Điền hai giá trị này vào dự án của bạn",
+  "把下面两项填进你的项目就能调用。BASE URL 就是接口地址前缀。": "Điền hai giá trị dưới đây vào dự án của bạn là gọi được API. BASE URL là phần đầu của địa chỉ API.",
+  "BASE URL（接口地址）": "BASE URL (địa chỉ API)",
+  "复制": "Sao chép",
+  "API Key（访问密钥）": "API Key (khóa truy cập)",
+  "显示": "Hiện",
+  "重新生成": "Tạo lại",
+  "账号总数": "Tổng tài khoản",
+  "可用": "Khả dụng",
+  "异常": "Lỗi",
+  "已禁用": "Đã tắt",
+  "媒体文件": "Ảnh và video",
+  "添加账号": "Thêm tài khoản",
+  "支持批量": "Nhập được nhiều cùng lúc",
+  "账号标签（单条导入用）": "Tên tài khoản (khi nhập một tài khoản)",
+  "例如 muse-main": "Ví dụ: muse-main",
+  "Cookie 字符串": "Chuỗi Cookie",
+  "导入账号": "Nhập tài khoản",
+  "清空": "Xóa hết",
+  "账号列表": "Danh sách tài khoản",
+  "● 自动保活轮转中 (30m)": "● Đang tự động duy trì phiên (30 phút)",
+  "⚡ 一键保活所有账号": "⚡ Duy trì phiên tất cả tài khoản",
+  "标签": "Tên",
+  "账号 ID": "ID tài khoản",
+  "状态": "Trạng thái",
+  "有效期": "Thời hạn",
+  "额度": "Hạn mức",
+  "启用": "Bật",
+  "备注": "Ghi chú",
+  "操作": "Thao tác",
+  "加载中…": "Đang tải…",
+  "方式一：浏览器扩展": "Cách 1: Tiện ích trình duyệt",
+  "推荐 · 零命令行 · 全平台": "Nên dùng · Không cần gõ lệnh · Mọi hệ điều hành",
+  "下载并解压扩展": "Tải và giải nén tiện ích",
+  "⬇ 下载 muse2api-extension.zip": "⬇ Tải muse2api-extension.zip",
+  "查看包含哪些文件": "Xem các tệp đi kèm",
+  "在浏览器里加载扩展": "Cài tiện ích vào trình duyệt",
+  "登录 muse.ai，然后点扩展图标导入": "Đăng nhập muse.ai rồi bấm biểu tượng tiện ích để nhập",
+  "BASE URL（填进扩展）": "BASE URL (điền vào tiện ích)",
+  "API Key（填进扩展）": "API Key (điền vào tiện ích)",
+  "方式二：手动复制": "Cách 2: Sao chép thủ công",
+  "零安装 · 兜底": "Không cần cài đặt · Dự phòng",
+  "方式三：粘贴导入 / 本机脚本": "Cách 3: Dán Cookie / script trên máy",
+  "进阶": "Nâng cao",
+  "已经拿到 cookie 串的话，直接粘在这里导入（方式二手动复制的串也粘这里）。": "Nếu đã có chuỗi Cookie thì dán vào đây để nhập (chuỗi sao chép theo cách 2 cũng dán vào đây).",
+  "账号标签": "Tên tài khoản",
+  "例如 acc-01": "Ví dụ: acc-01",
+  "① 下载脚本": "① Tải script",
+  "查看源码": "Xem mã nguồn",
+  "② 运行（地址和密钥已帮你填好）": "② Chạy (đã điền địa chỉ và khóa)",
+  "正在生成命令…": "Đang tạo lệnh…",
+  "Cookie 有效期说明": "Thời hạn của Cookie",
+  "实测": "Đo thực tế",
+  "实测 muse.ai 各条 cookie 的有效期（不同账号可能略有差异）：": "Thời hạn đo được của từng Cookie muse.ai (mỗi tài khoản có thể hơi khác):",
+  "实测有效期": "Thời hạn đo được",
+  "作用": "Dùng để làm gì",
+  "是": "Có",
+  "约 30 天": "Khoảng 30 ngày",
+  "主会话，决定能不能登录": "Phiên chính, quyết định có đăng nhập được hay không",
+  "约 1 年": "Khoảng 1 năm",
+  "网关令牌": "Token của cổng kết nối",
+  "约 2 天": "Khoảng 2 ngày",
+  "设备标识（匿名访客也有，不是登录凭证）": "Mã thiết bị (khách chưa đăng nhập cũng có, không phải thông tin đăng nhập)",
+  "生成任务记录": "Danh sách tác vụ",
+  "生视频是异步任务，状态会从 queued → processing → succeeded / failed。": "Tạo video chạy nền, trạng thái lần lượt là queued → processing → succeeded / failed.",
+  "刷新": "Làm mới",
+  "清空全部": "Xóa tất cả",
+  "任务 ID": "ID tác vụ",
+  "类型": "Loại",
+  "提示词": "Lời nhắc",
+  "耗时": "Thời gian",
+  "创建时间": "Tạo lúc",
+  "结果 / 错误": "Kết quả / Lỗi",
+  "所有已生成并落盘的图片 / 视频，可直接下载或把链接给下游项目使用。": "Mọi ảnh và video đã tạo. Có thể tải xuống hoặc dùng đường dẫn trong dự án khác.",
+  "全选": "Chọn tất cả",
+  "删除选中 (": "Xóa đã chọn (",
+  "在线生图测试": "Thử tạo ảnh",
+  "真实调用 muse.ai 生成，图片约 10–30 秒返回。": "Gọi muse.ai thật; ảnh thường có sau 10–30 giây.",
+  "比例": "Tỷ lệ khung hình",
+  "开始生成图片": "Tạo ảnh",
+  "在线生视频测试": "Thử tạo video",
+  "异步任务，一般 60–120 秒完成，页面会自动轮询进度。": "Tác vụ chạy nền, thường xong sau 60–120 giây; trang tự cập nhật tiến độ.",
+  "时长(秒)": "Thời lượng (giây)",
+  "开始生成视频": "Tạo video",
+  "接入说明": "Hướng dẫn tích hợp",
+  "1. 可用模型": "1. Mô hình khả dụng",
+  "模型 ID": "ID mô hình",
+  "用途": "Dùng để",
+  "接口": "Đường dẫn API",
+  "文本 / 代码对话（支持流式）": "Trò chuyện / viết mã (hỗ trợ trả lời dần)",
+  "文生图 / 图像编辑": "Tạo ảnh từ văn bản / chỉnh sửa ảnh",
+  "文生视频 / 图生视频": "Tạo video từ văn bản / từ ảnh",
+  "2. 对话 / 写代码": "2. Trò chuyện / viết mã",
+  "3. 生图（curl）": "3. Tạo ảnh (curl)",
+  "4. 生视频（curl，异步）": "4. Tạo video (curl, chạy nền)",
+  "5. Python（openai SDK 兼容）": "5. Python (dùng được openai SDK)",
+  "7. 管理接口": "7. API quản trị",
+  "方法": "Phương thức",
+  "路径": "Đường dẫn",
+  "说明": "Mô tả",
+  "服务总览 + 账号池 + 最近任务": "Tổng quan dịch vụ + tài khoản + tác vụ gần đây",
+  "添加账号（单条 / batch 批量文本）": "Thêm tài khoản (một tài khoản, hoặc nhiều dòng qua batch)",
+  "改标签 / 启用禁用": "Đổi tên / bật tắt",
+  "删除账号": "Xóa tài khoản",
+  "真实校验会话有效性（顺带刷新额度）": "Kiểm tra phiên thật trên Muse (đồng thời làm mới hạn mức)",
+  "实时读取该账号剩余额度": "Đọc hạn mức còn lại của tài khoản",
+  "更新该账号 cookie": "Cập nhật Cookie của tài khoản",
+  "媒体库列表": "Danh sách ảnh và video",
+  "批量删除媒体文件": "Xóa nhiều tệp cùng lúc",
+  "8. 鉴权": "8. Xác thực",
+  "9. 接入各类客户端 / 智能体": "9. Kết nối ứng dụng / agent",
+  "配置项": "Mục cài đặt",
+  "填什么": "Giá trị cần điền",
+  "Base URL / API 地址": "Base URL / địa chỉ API",
+  "模型名": "Tên mô hình",
+  "客户端类型": "Loại ứng dụng",
+  "依赖能力": "API cần dùng",
+  "✅ 可用": "✅ Dùng được",
+  "⚠️ 不可用": "⚠️ Chưa dùng được",
+  "开源仓库：": "Mã nguồn: ",
+  "✓ 已登录": "✓ Đã đăng nhập",
+  "API Key 无效": "API Key không hợp lệ",
+  "已验证，仅本页有效。点击「保存」可记住密钥": "Khóa đúng, chỉ dùng cho trang này. Bấm Lưu để ghi nhớ.",
+  "密钥无效，请检查粘贴的内容": "Khóa không hợp lệ, hãy kiểm tra nội dung vừa dán",
+  "无法验证密钥，请稍后重试": "Chưa kiểm tra được khóa, hãy thử lại sau",
+  "本页已登录，浏览器未能保存密钥": "Đã đăng nhập trên trang này nhưng trình duyệt không lưu được khóa",
+  "API Key 必填": "Cần nhập API Key",
+  "已清除 API Key": "Đã xóa API Key",
+  "API Key 已保存到本机浏览器，下次打开自动带上": "Đã lưu API Key trong trình duyệt này, lần sau mở trang sẽ tự dùng",
+  "API Key 未填写或填写错误": "Chưa nhập hoặc nhập sai API Key",
+  "请求参数有误 (HTTP 400)，请检查输入内容": "Dữ liệu gửi lên chưa đúng (HTTP 400), hãy kiểm tra nội dung đã nhập",
+  "服务器拒绝了该请求 (HTTP 403)，请确认登录状态与访问权限": "Máy chủ từ chối yêu cầu (HTTP 403), hãy kiểm tra đăng nhập và quyền truy cập",
+  "接口不存在 (HTTP 404)，可能是版本不匹配，请刷新页面或更新服务端": "Không tìm thấy API (HTTP 404), có thể do lệch phiên bản; hãy tải lại trang hoặc cập nhật máy chủ",
+  "服务端不支持该请求方式 (HTTP 405)，请刷新页面或更新服务端": "Máy chủ không hỗ trợ kiểu yêu cầu này (HTTP 405), hãy tải lại trang hoặc cập nhật máy chủ",
+  "提交内容过大 (HTTP 413)，请减少本次提交的数据量后重试": "Dữ liệu gửi lên quá lớn (HTTP 413), hãy giảm bớt rồi thử lại",
+  "请求过于频繁 (HTTP 429)，请稍等片刻后重试": "Gửi quá nhiều yêu cầu (HTTP 429), hãy chờ một lát rồi thử lại",
+  "服务端内部错误 (HTTP 500)，请稍后重试或查看服务器日志": "Máy chủ gặp lỗi nội bộ (HTTP 500), hãy thử lại sau hoặc xem nhật ký máy chủ",
+  "服务返回网关错误 (HTTP 502)，请稍后重试；持续失败请查看服务器日志": "Dịch vụ báo lỗi cổng kết nối (HTTP 502), hãy thử lại sau; nếu vẫn lỗi hãy xem nhật ký máy chủ",
+  "服务暂时不可用 (HTTP 503)，可能正在重启或过载，请稍后重试": "Dịch vụ tạm thời không dùng được (HTTP 503), có thể đang khởi động lại hoặc quá tải; hãy thử lại sau",
+  "网关超时 (HTTP 504)，上游处理时间过长，请稍后重试或调整反代超时设置": "Cổng kết nối chờ quá lâu (HTTP 504); hãy thử lại sau hoặc tăng thời gian chờ của reverse proxy",
+  "已复制": "Đã sao chép",
+  "已复制到剪贴板": "Đã sao chép vào bộ nhớ tạm",
+  "没有可复制的内容": "Không có gì để sao chép",
+  "复制失败，请手动选中复制": "Sao chép thất bại, hãy tự chọn rồi sao chép",
+  "隐藏": "Ẩn",
+  "读取中…": "Đang đọc…",
+  "、": ", ",
+  "未查": "Chưa kiểm tra",
+  "还没查过。点「操作」里的「额度」实时查询": "Chưa kiểm tra. Bấm Hạn mức trong cột Thao tác để xem.",
+  "额度数据已超过 1 小时，需重新查询": "Số liệu hạn mức đã cũ hơn 1 giờ, cần kiểm tra lại",
+  "查询中…": "Đang kiểm tra…",
+  "设置面板里没有读到额度数据（可能是页面结构变了）": "Không đọc được hạn mức trong phần cài đặt của Muse (có thể Muse đã đổi giao diện)",
+  "未知": "Không rõ",
+  "未记录有效期": "Chưa có thông tin thời hạn",
+  "已过期": "Đã hết hạn",
+  "还没有账号。去「获取 Cookie」页签按三步导入一个": "Chưa có tài khoản nào. Vào trang Lấy Cookie để nhập theo ba bước.",
+  "● 可用": "● Khả dụng",
+  "● 异常": "● Lỗi",
+  "缺少核心 cookie，无法生成": "Thiếu Cookie bắt buộc, không tạo được nội dung",
+  "缺核心": "Thiếu Cookie",
+  "开": "Bật",
+  "关": "Tắt",
+  "测试": "Kiểm tra",
+  "保活": "Duy trì phiên",
+  "静默刷新会话令牌与有效期": "Gia hạn phiên mà không cần đăng nhập lại",
+  "禁用": "Tắt",
+  "改名": "Đổi tên",
+  "更新Cookie": "Cập nhật Cookie",
+  "解除视频冷却": "Bỏ tạm nghỉ video",
+  "已解除该账号的视频冷却": "Đã bỏ tạm nghỉ video cho tài khoản này",
+  "近24小时滚动视频完成数": "Số video đã tạo xong trong 24 giờ qua",
+  "删除": "Xóa",
+  "🔑 请先在右上角填入 API Key 并点「保存」": "🔑 Hãy nhập API Key ở góc trên bên phải rồi bấm Lưu",
+  "请先粘贴 Cookie": "Hãy dán Cookie trước",
+  "正在真实打开 muse.ai 校验会话…": "Đang mở muse.ai để kiểm tra phiên…",
+  "正在为该账号执行会话静默续期…": "Đang gia hạn phiên cho tài khoản này…",
+  "✓ 账号保活成功，新到期时间已更新": "✓ Đã duy trì phiên và cập nhật thời hạn mới",
+  "未知错误": "lỗi không rõ",
+  "保活执行中…": "Đang duy trì phiên…",
+  "正在唤醒无头浏览器，为账号池执行静默续期与保活…": "Đang gia hạn và duy trì phiên cho tất cả tài khoản…",
+  "保活任务正在后台运行中，请稍候查看": "Việc duy trì phiên đang chạy nền, hãy xem lại sau ít phút",
+  "已启用": "Đã bật",
+  "新的账号标签：": "Tên mới của tài khoản:",
+  "标签已更新": "Đã đổi tên tài khoản",
+  "粘贴该账号最新的 Cookie 字符串：": "Dán chuỗi Cookie mới nhất của tài khoản này:",
+  "已删除": "Đã xóa",
+  "暂无任务记录": "Chưa có tác vụ nào",
+  "查看结果": "Xem kết quả",
+  "视频": "Video",
+  "图片": "Ảnh",
+  "删": "Xóa",
+  "确定清空全部任务记录？（已生成的媒体文件不会被删除）": "Xóa toàn bộ lịch sử tác vụ? (Ảnh và video đã tạo không bị xóa)",
+  "取消全选": "Bỏ chọn tất cả",
+  "删除成功": "Đã xóa",
+  "文件不存在或已被删除": "Tệp không tồn tại hoặc đã bị xóa",
+  "请先选择要删除的媒体文件": "Hãy chọn tệp cần xóa trước",
+  "删除中…": "Đang xóa…",
+  "还没有生成任何媒体文件": "Chưa có ảnh hay video nào",
+  "勾选以批量操作": "Chọn để thao tác nhiều tệp cùng lúc",
+  "打开": "Mở",
+  "下载": "Tải xuống",
+  "请输入提示词": "Hãy nhập lời nhắc",
+  "生成中…": "Đang tạo…",
+  "正在提交图片任务，生成期间会持续查询状态…": "Đang gửi tác vụ tạo ảnh, trạng thái sẽ tự cập nhật…",
+  "等待超过 15 分钟，请在任务记录查看结果，勿重复提交": "Đã chờ hơn 15 phút. Hãy xem kết quả trong Lịch sử tác vụ, đừng gửi lại.",
+  "图片生成失败": "Tạo ảnh thất bại",
+  "状态查询暂时失败，请在任务记录查看，勿重复提交": "Tạm thời chưa xem được trạng thái. Hãy xem trong Lịch sử tác vụ, đừng gửi lại.",
+  "✓ 生成成功": "✓ Tạo thành công",
+  "✗ 生成失败": "✗ Tạo thất bại",
+  "正在创建视频任务…": "Đang tạo tác vụ video…",
+  "✗ 创建任务失败": "✗ Không tạo được tác vụ",
+  "旧版": "Phiên bản cũ",
+  "最新": "Mới nhất",
+  "最新仓库提交：": "Commit mới nhất: ",
+  "性能优化与功能更新": "Cải thiện hiệu năng và cập nhật tính năng",
+  "当前已部署版本：": "Phiên bản đang chạy: ",
+  "（Commit:": " (Commit:",
+  "） · GitHub 官方仓库最新：": ") · Bản mới nhất trên GitHub: ",
+  "）": ")",
+  "📜 官方仓库最近提交动态：": "📜 Các commit gần đây trong kho chính thức:",
+  "暂无提交记录": "Chưa có commit nào",
+  "🔔 检测到新版本更新！": "🔔 Có phiên bản mới!",
+  "✓ 当前已是官方仓库最新版本": "✓ Đang dùng phiên bản mới nhất của kho chính thức",
+  "待鉴权": "Chưa đăng nhập",
+  "正在在线更新…": "Đang cập nhật…",
+  "更新完成": "Cập nhật hoàn tất",
+  "正常": "Hoạt động",
+  "运行中": "Đang chạy",
+  "空闲": "Không chạy",
+  "待登录": "Cần đăng nhập",
+  "等待空闲账号超时，当前所有账号均处于繁忙中": "Chờ quá lâu mà không có tài khoản rảnh, tất cả tài khoản đều đang bận",
+  "没有可用账号，请先在管理页面导入 cookie": "Không có tài khoản khả dụng, hãy nhập Cookie trên trang quản trị trước",
+  "缺少 Authorization: Bearer <key>": "Thiếu Authorization: Bearer <key>",
+  "API key 无效": "API Key không hợp lệ",
+  "等待浏览器队列超时，请稍后重试": "Chờ trình duyệt quá lâu, hãy thử lại sau",
+  "任务总等待时限已到，停止重试": "Tác vụ đã hết thời gian chờ, không thử lại nữa",
+  "image task 不存在": "Không tìm thấy tác vụ ảnh",
+  "task 不存在": "Không tìm thấy tác vụ",
+  "messages 为空": "messages đang trống",
+  "input 为空": "input đang trống",
+  "非法文件名": "Tên tệp không hợp lệ",
+  "文件不存在": "Không tìm thấy tệp",
+  "未解析到任何 cookie，请检查格式": "Không đọc được Cookie nào, hãy kiểm tra định dạng",
+  "未解析到 cookie": "Không đọc được Cookie nào",
+  "账号不存在": "Không tìm thấy tài khoản",
+  "该账号没有 cookie": "Tài khoản này không có Cookie",
+  "没有可用账号": "Không có tài khoản khả dụng",
+  "额度面板未读到有效数据；旧缓存未覆盖": "Không đọc được hạn mức, vẫn giữ số liệu cũ",
+  "会话有效": "Phiên hợp lệ",
+  "会话有效；额度读取失败": "Phiên hợp lệ; không đọc được hạn mức",
+  "会话有效，可正常生成": "Phiên hợp lệ; có thể tạo nội dung",
+  "已更新 cookie": "Đã cập nhật Cookie",
+  "助手脚本缺失": "Thiếu tệp script trên máy chủ",
+  "扩展目录缺失": "Thiếu thư mục tiện ích trên máy chủ",
+  "任务不存在": "Không tìm thấy tác vụ",
+  "names 必须是文件名数组": "names phải là mảng tên tệp",
+  "账号无有效 cookie": "Tài khoản không có Cookie hợp lệ",
+  "会话充足且近期已保活": "Phiên còn dài và vừa được duy trì gần đây",
+  "保活任务正在执行中，请稍候": "Việc duy trì phiên đang chạy, hãy chờ một lát",
+  "服务重启中断了任务，请重新提交": "Tác vụ bị dừng do dịch vụ khởi động lại, hãy gửi lại",
+  "会话认证失败 (/api/session HTTP 401)，请在官网确认登录后重新导入 cookie": "Phiên đăng nhập không hợp lệ (/api/session HTTP 401). Hãy đăng nhập trên muse.ai rồi nhập lại Cookie.",
+  "/api/session HTTP 200 返回非 JSON；会话状态未确认": "/api/session HTTP 200 trả về dữ liệu không phải JSON; chưa rõ trạng thái phiên",
+  "/api/session HTTP 200 未返回 assigned 会话；请在官网检查账号/工作区状态": "/api/session HTTP 200 không có phiên assigned; hãy kiểm tra tài khoản và không gian làm việc trên muse.ai",
+  "页面网关连接超时 (Connecting...)，正在自动切换账号": "Trang Muse kết nối quá lâu (Connecting...), đang tự chuyển sang tài khoản khác",
+  "muse.ai 页面加载超时（未出现聊天输入框），请检查服务器网络后重试；未确认会话失效": "Trang muse.ai tải quá lâu (không thấy ô trò chuyện), hãy kiểm tra mạng của máy chủ rồi thử lại; chưa thể kết luận phiên đã hết hạn",
+  "设置菜单未出现可识别的设置项": "Không thấy mục cài đặt trong menu của trang Muse",
+  "额度面板未读到有效用量；旧缓存未覆盖": "Không đọc được mức sử dụng, vẫn giữ số liệu cũ",
+  "找不到聊天输入框": "Không tìm thấy ô trò chuyện trên trang Muse",
+  "找不到聊天输入框；请检查页面加载、服务器网络和账号代理，未确认会话失效": "Không tìm thấy ô trò chuyện trên trang Muse; hãy kiểm tra mạng của máy chủ và proxy của tài khoản, chưa thể kết luận phiên đã hết hạn",
+  "密钥由部署环境指定，请修改 MUSE2API_KEY 后重建容器或重启服务": "Khóa này do cấu hình triển khai quy định. Hãy sửa MUSE2API_KEY rồi tạo lại container hoặc khởi động lại dịch vụ.",
+  "客户端已断开连接，终止生成任务": "Ứng dụng gọi API đã ngắt kết nối, dừng tạo nội dung",
+  "账号额度不足": "Tài khoản không đủ hạn mức",
+  "提示词未成功送达后端（Still sending / Delivery not confirmed），终止等待并重试": "Lời nhắc chưa gửi tới được Muse (Still sending / Delivery not confirmed), dừng chờ và thử lại",
+  "云端 VM 连接超时 (Still sending)": "Kết nối tới máy ảo của Muse quá lâu (Still sending)",
+  "等待助手首字响应超时": "Chờ Muse bắt đầu trả lời quá lâu",
+  "等待助手回复超时": "Chờ Muse trả lời quá lâu",
+  "参考图读取失败，已停止生成": "Không đọc được ảnh tham chiếu, đã dừng tạo",
+  "附加参考图失败，已停止生成": "Không đính kèm được ảnh tham chiếu, đã dừng tạo",
+  "参考图上传未确认，已停止生成": "Chưa chắc ảnh tham chiếu đã tải lên, đã dừng tạo",
+  "任务准备超时，已停止发送": "Chuẩn bị tác vụ quá lâu, đã dừng gửi",
+  "提示词发送未确认，已停止生成": "Chưa chắc lời nhắc đã gửi đi, đã dừng tạo",
+  "等待生成超时，未出现新的生成结果": "Chờ tạo nội dung quá lâu mà không có kết quả mới",
+  "已生成但未能取回文件": "Đã tạo xong nhưng không tải được tệp về",
+  "免费计划": "Miễn phí",
+  "免費計劃": "Miễn phí",
+  "免费方案": "Miễn phí",
+  "免費方案": "Miễn phí",
+  "✓ 会话有效，可正常生成": "✓ Phiên hợp lệ; có thể tạo nội dung",
+  "✗ 保活失败: 未知错误": "✗ Duy trì phiên thất bại: lỗi không rõ",
+  "# 支持 HTTP 的客户端，以 Claude Code 为例": "# Ứng dụng hỗ trợ HTTP, ví dụ Claude Code",
+  "# 只支持 stdio 的客户端：命令 python mcp_server.py，环境变量 MUSE2API_URL、MUSE2API_KEY": "# Ứng dụng chỉ hỗ trợ stdio: chạy python mcp_server.py với biến môi trường MUSE2API_URL và MUSE2API_KEY",
+  "两行使用同一个 Muse 账号，不会增加额度。请在登录了正确账号的浏览器中重新导出 Cookie，再点「更新Cookie」": "Hai dòng này là cùng một tài khoản Muse nên không tăng thêm hạn mức. Hãy xuất lại Cookie từ trình duyệt đã đăng nhập đúng tài khoản, rồi bấm Cập nhật Cookie.",
+  "打开 GitHub 开源仓库 (https://github.com/czg86389-hub/muse2api)": "Mở kho mã nguồn GitHub (https://github.com/czg86389-hub/muse2api)",
+  "官方仓库已有新功能或性能优化提交，点击右侧按钮即可一键在线升级（自动保留本地 .env 密钥与账号池数据）。": "Kho chính thức có tính năng hoặc cải tiến mới. Bấm nút bên phải để cập nhật ngay (khóa trong .env và dữ liệu tài khoản được giữ nguyên).",
+  "hatch_sess=...; hatch_vml=...\n或批量：\nacc-01 | hatch_sess=...; hatch_vml=...\nacc-02 | hatch_sess=...; hatch_vml=...": "hatch_sess=...; hatch_vml=...\nHoặc nhiều tài khoản:\nacc-01 | hatch_sess=...; hatch_vml=...\nacc-02 | hatch_sess=...; hatch_vml=...",
+  "以 Chrome 为例（Edge / Brave / 360 极速 等 Chromium 内核浏览器步骤类似）：": "Ví dụ trên Chrome (Edge, Brave và các trình duyệt nhân Chromium khác làm tương tự):",
+  "③ 在弹出的浏览器窗口里登录 muse.ai → 脚本自动抓取并上传 → 自动关窗。": "③ Đăng nhập muse.ai trong cửa sổ trình duyệt vừa mở → script tự lấy và gửi Cookie lên → cửa sổ tự đóng.",
+  "# 非流式": "# Trả lời một lần",
+  "'{\"model\":\"muse-spark\",\"messages\":[{\"role\":\"user\",\"content\":\"写一个 Python 快排\"}]}'": "'{\"model\":\"muse-spark\",\"messages\":[{\"role\":\"user\",\"content\":\"Viết thuật toán quicksort bằng Python\"}]}'",
+  "# 流式：加 \"stream\":true，返回标准 SSE（data: {...} / data: [DONE]）": "# Trả lời dần: thêm \"stream\":true để nhận SSE chuẩn (data: {...} / data: [DONE])",
+  "'{\"prompt\":\"一只戴宇航头盔的柴犬\",\"size\":\"1:1\",\"response_format\":\"url\"}'": "'{\"prompt\":\"Một chú chó Shiba Inu đội mũ phi hành gia\",\"size\":\"1:1\",\"response_format\":\"url\"}'",
+  "# 返回": "# Phản hồi",
+  "\"一只戴宇航头盔的柴犬\"": "\"Một chú chó Shiba Inu đội mũ phi hành gia\"",
+  "# url 是完整绝对地址，可直接给下游渲染 / 下载；/v1/media/* 无需鉴权。": "# url là địa chỉ đầy đủ, dùng ngay để hiển thị hoặc tải xuống; /v1/media/* không cần xác thực.",
+  "# 想要 base64 就传 \"response_format\":\"b64_json\"。": "# Muốn nhận base64 thì gửi \"response_format\":\"b64_json\".",
+  "# ① 创建任务": "# ① Tạo tác vụ",
+  "'{\"prompt\":\"一只小猫在草地上走动\",\"duration\":5,\"size\":\"16:9\"}'": "'{\"prompt\":\"Một chú mèo con đi trên bãi cỏ\",\"duration\":5,\"size\":\"16:9\"}'",
+  "# ② 轮询结果": "# ② Hỏi kết quả định kỳ",
+  "# 生图": "# Tạo ảnh",
+  "# 生视频（走原生接口，因为是异步任务）": "# Tạo video (dùng API gốc vì tác vụ chạy nền)",
+  "\"小猫走动\"": "\"Mèo con đang đi\"",
+  "凡是支持「自定义 OpenAI 兼容端点」的客户端，都只填三个值就能用：": "Ứng dụng nào cho nhập địa chỉ API tương thích OpenAI thì chỉ cần điền ba giá trị:",
+  "http://<你的服务器IP或域名>:18610/v1": "http://<IP-hoặc-tên-miền-máy-chủ>:18610/v1",
+  "m2a_...（本页顶部「接入信息」里那个）": "m2a_... (xem ở mục Thông tin kết nối trong Cài đặt hệ thống)",
+  "按客户端类型看能不能用": "Loại ứng dụng nào dùng được",
+  "对话 / 聊天类（桌面端、Web UI、浏览器插件）": "Ứng dụng trò chuyện (máy tính, web, tiện ích trình duyệt)",
+  "流式输出（打字机效果）": "Trả lời dần (hiệu ứng gõ chữ)",
+  "stream:true（标准 SSE）": "stream:true (SSE chuẩn)",
+  "代码补全 / 内联补全插件": "Tiện ích gợi ý mã khi đang gõ",
+  "翻译 / 总结 / 解释类工具": "Công cụ dịch / tóm tắt / giải thích",
+  "画图类客户端": "Ứng dụng tạo ảnh",
+  "视频生成客户端": "Ứng dụng tạo video",
+  "POST /v1/videos（异步轮询）": "POST /v1/videos (chạy nền, hỏi kết quả định kỳ)",
+  "需要「工具调用」的自主 Agent 模式": "Agent tự chủ cần gọi công cụ",
+  "一只戴宇航头盔的柴犬，赛博朋克风格，霓虹灯背景": "Một chú chó Shiba Inu đội mũ phi hành gia, phong cách cyberpunk, nền đèn neon",
+  "一只橙色小猫在草地上慢慢走动，阳光明媚": "Một chú mèo con màu cam bước chậm trên bãi cỏ trong ngày nắng đẹp",
+  "（先在右上角填入 API Key，这里会生成完整命令）": "(Nhập API Key ở góc trên bên phải trước, lệnh đầy đủ sẽ hiện ở đây)",
+  "（扩展目录为空，请检查部署）": "(Thư mục tiện ích đang trống, hãy kiểm tra bản triển khai)",
+  "重新生成 API Key？\n\n旧 Key 会立即失效，已经接入的下游项目必须同步更新，否则会报 401。": "Tạo lại API Key?\n\nKhóa cũ mất hiệu lực ngay. Các dự án đang dùng phải đổi sang khóa mới, nếu không sẽ gặp lỗi 401.",
+  "已生成新 Key 并立即生效，本页已自动更新": "Đã tạo khóa mới, có hiệu lực ngay; trang này đã tự dùng khóa mới",
+  "的有效期不足 12 小时。muse.ai 的会话约 2 天到期且不会因使用而延长，建议现在重新登录一次，避免生成时突然失败。": "còn hạn dưới 12 giờ. Phiên muse.ai hết hạn sau khoảng 2 ngày và không tự kéo dài khi dùng; nên đăng nhập lại ngay để tránh lỗi giữa chừng.",
+  "· 点击右侧「⚡ 一键在线升级并重启」即可自动拉取更新（保留本地配置与账号数据）。": "· Bấm ⚡ Cập nhật và khởi động lại ở bên phải để tự lấy bản mới (giữ nguyên cấu hình và dữ liệu tài khoản).",
+  "点击顶部一键升级": "Bấm nút cập nhật ở đầu trang",
+  "确定立即从 GitHub 官方仓库 (czg86389-hub/muse2api) 拉取最新代码并自动重启服务吗？\n\n（注：本地 .env 密钥、账号池 Cookie 和已生成的媒体文件均会自动保留，不受任何影响）": "Lấy mã mới nhất từ kho GitHub chính thức (czg86389-hub/muse2api) rồi tự khởi động lại dịch vụ?\n\n(Khóa trong .env, Cookie của tài khoản và các ảnh, video đã tạo đều được giữ nguyên)",
+  "已生成新 Key 并立即生效；旧 Key 已失效，请更新下游项目": "Đã tạo khóa mới, có hiệu lực ngay; khóa cũ không dùng được nữa, hãy cập nhật các dự án đang dùng",
+  "已成功提交并推送到 GitHub 仓库": "Đã commit và push lên kho GitHub",
+  "会话已被 muse.ai 登出（可能被其它登录挤掉或触发风控），请用浏览器扩展重新导入 cookie": "muse.ai đã đăng xuất phiên này (có thể do đăng nhập ở nơi khác hoặc bị kiểm soát rủi ro), hãy nhập lại Cookie bằng tiện ích trình duyệt",
+  "此账号的 Muse 页面要求重新登录，无法据此判断是否受限；请用浏览器扩展重新导入 cookie": "Muse yêu cầu tài khoản này đăng nhập lại, chưa thể kết luận tài khoản bị hạn chế; hãy nhập lại Cookie bằng tiện ích trình duyệt",
+};
+/* 与 I18N_EN_PATTERNS 逐条对应：[正则, Tiếng Việt, 需要继续翻译的捕获组] */
+const I18N_VI_PATTERNS = [
+  ["直连连续失败，暂时改用 Chromium，约 (\\d+) 分钟后重试", "Kết nối trực tiếp lỗi liên tục, đang tạm dùng Chromium và sẽ thử lại sau khoảng $1 phút"],
+  ["直连 (\\d+) · 浏览器 (\\d+) · 直连失败改用浏览器 (\\d+)", "Trực tiếp $1 · Trình duyệt $2 · Trực tiếp lỗi, chuyển sang trình duyệt $3"],
+  ["空闲账号 (\\d+) \\/ (\\d+) · 视频可用 (\\d+) · 槽位 (\\d+) \\/ (\\d+)", "Tài khoản rảnh $1 / $2 · Tạo được video $3 · Đang chạy $4 / $5"],
+  ["已在此修改；启动默认值：(.*)", "Đã sửa tại đây; giá trị lúc khởi động: $1", [1]],
+  ["超过 (\\d+) 天的图片和视频会被永久删除，确定吗？", "Ảnh và video cũ hơn $1 ngày sẽ bị xóa vĩnh viễn. Tiếp tục?"],
+  ["Noise 握手失败 \\((.*?)\\)", "Không thiết lập được kết nối trực tiếp với Muse ($1)"],
+  ["Noise 连接在发送前中断 \\((.*?)\\)", "Kết nối trực tiếp với Muse bị ngắt trước khi gửi ($1)"],
+  ["Muse 拒绝接收提示词 \\((.*?)\\)", "Muse từ chối nhận lời nhắc ($1)"],
+  ["提示词未被 Muse 接收（(.*?)）", "Muse chưa nhận lời nhắc ($1)"],
+  ["与 Muse 会话的连接中断 \\((.*?)\\)", "Kết nối với phiên Muse bị ngắt ($1)"],
+  ["Muse 的回复不符合要求的(JSON|工具调用)[ ]?格式: (.*)", "Muse trả lời không đúng định dạng $1 được yêu cầu: $2", [1]],
+  ["账号代理请求失败 \\((.*?)\\)；请检查代理连接或认证，未回退直连", "Gửi yêu cầu qua proxy của tài khoản thất bại ($1); hãy kiểm tra kết nối hoặc thông tin đăng nhập proxy. Hệ thống không tự chuyển sang kết nối trực tiếp."],
+  ["经账号代理唤醒或确认 VM 失败 \\((.*?)\\)；未回退直连", "Không đánh thức hoặc xác nhận được máy ảo qua proxy của tài khoản ($1). Hệ thống không tự chuyển sang kết nối trực tiếp."],
+  ["代理异常: (.*)", "Lỗi proxy: $1", [1]],
+  ["出口 IP：(.*)", "IP đầu ra: $1"],
+  ["与 (.+) 是同一账号", "Trùng với $1"],
+  ["出口 IP 每次连接都在变，Muse 容易拒绝会话；请换用固定 IP 的代理。(.*)", "IP đầu ra thay đổi ở mỗi lần kết nối nên Muse dễ từ chối phiên, hãy dùng proxy có IP cố định. $1", [1]],
+  ["工作区状态：(.*)", "Trạng thái không gian làm việc: $1", [1]],
+  ["(\\d+) 秒前", "$1 giây trước"],
+  ["(\\d+) 分钟前", "$1 phút trước"],
+  ["(\\d+) 小时前", "$1 giờ trước"],
+  ["(\\d+) 天前", "$1 ngày trước"],
+  ["查询 (\\d+) 秒前", "Đã kiểm tra $1 giây trước"],
+  ["查询 (\\d+) 分钟前", "Đã kiểm tra $1 phút trước"],
+  ["查询 (\\d+) 小时前", "Đã kiểm tra $1 giờ trước"],
+  ["查询 (\\d+) 天前", "Đã kiểm tra $1 ngày trước"],
+  ["服务返回了无法解析的响应 \\(HTTP (\\d+)\\)，请稍后重试或查看服务器日志", "Dịch vụ trả về dữ liệu không đọc được (HTTP $1), hãy thử lại sau hoặc xem nhật ký máy chủ"],
+  ["(python get_muse_cookie\\.py .*--key )你的API_KEY( .*)", "$1YOUR_API_KEY$2"],
+  ["包含 (\\d+) 个文件：", "Gồm $1 tệp: "],
+  ["计划：(.*)", "Gói: $1", [1]],
+  ["周限额重置：(.*)", "Hạn mức tuần đặt lại: $1", [1]],
+  ["周用量：已用 (.*)%", "Đã dùng trong tuần: $1%"],
+  ["额外代币：剩 (.*)（已用 (.*)%）", "Token bổ sung: còn $1 (đã dùng $2%)"],
+  ["查询时间：(.*)", "Kiểm tra lúc: $1"],
+  ["(.*) · 已用 ([\\d.?]+)%", "$1 · đã dùng $2%", [1]],
+  ["额度：(.*?)，周用量已用 (.*?)%，额外剩 (.*)", "Hạn mức: $1, đã dùng $2% trong tuần, còn thêm $3", [1]],
+  ["额度：(.*?)，周用量已用 (.*?)%", "Hạn mức: $1, đã dùng $2% trong tuần", [1]],
+  ["已于 (.*?) 过期（按 hatch_vml 约 2 天寿命推算，未取到精确 expires）", "Đã hết hạn lúc $1 (ước tính theo tuổi thọ khoảng 2 ngày của hatch_vml, chưa có thời điểm chính xác)"],
+  ["已于 (.*?) 过期（hatch_vml 实测到期时间）", "Đã hết hạn lúc $1 (thời hạn thực tế của hatch_vml)"],
+  ["到期时间：(.*?)（按 hatch_vml 约 2 天寿命推算，未取到精确 expires）", "Hết hạn lúc $1 (ước tính theo tuổi thọ khoảng 2 ngày của hatch_vml, chưa có thời điểm chính xác)"],
+  ["到期时间：(.*?)（hatch_vml 实测到期时间）", "Hết hạn lúc $1 (thời hạn thực tế của hatch_vml)"],
+  ["剩 ([\\d.]+) 天", "Còn $1 ngày"],
+  ["剩 (\\d+) 小时", "Còn $1 giờ"],
+  ["(\\d+) 个账号已过期", "$1 tài khoản đã hết hạn"],
+  ["，另有 (\\d+) 个即将过期（(.*)）。过期的账号无法生成，请重新登录一次（约 30 秒）。", ", thêm $1 tài khoản sắp hết hạn ($2). Tài khoản hết hạn không tạo được nội dung, hãy đăng nhập lại (khoảng 30 giây).", [2]],
+  ["，(.*)。过期的账号无法生成，请重新登录一次（约 30 秒）。", ": $1. Tài khoản hết hạn không tạo được nội dung, hãy đăng nhập lại (khoảng 30 giây).", [1]],
+  ["成功导入 (\\d+) 个账号", "Đã nhập $1 tài khoản"],
+  ["([✓✗] )(.*?)；额度读取失败：(.*)", "$1$2; không đọc được hạn mức: $3", [2,3]],
+  ["([✓✗] )(.*?)；额度已刷新：(.*?)%", "$1$2; đã làm mới hạn mức: đã dùng $3%", [2]],
+  ["✗ 保活失败: (.*)", "✗ Duy trì phiên thất bại: $1", [1]],
+  ["✓ 成功保活 (\\d+) 个账号，跳过 (\\d+) 个", "✓ Đã duy trì phiên cho $1 tài khoản, bỏ qua $2"],
+  ["Cookie 已更新（(\\d+) 条）", "Đã cập nhật Cookie ($1 mục)"],
+  ["确定删除账号「(.*)」？此操作不可撤销。", "Xóa tài khoản “$1”? Không thể hoàn tác."],
+  ["已清空 (\\d+) 条记录", "Đã xóa $1 tác vụ khỏi lịch sử"],
+  ["确定要删除媒体文件「(.*)」？此操作无法撤销。", "Xóa tệp “$1”? Không thể hoàn tác."],
+  ["确定要永久删除选中的 (\\d+) 个媒体文件？此操作无法撤销。", "Xóa vĩnh viễn $1 tệp đã chọn? Không thể hoàn tác."],
+  ["已成功删除 (\\d+) 个文件", "Đã xóa $1 tệp"],
+  ["读取失败：(.*)", "Không đọc được: $1", [1]],
+  ["生成失败：(.*)", "Tạo nội dung thất bại: $1", [1]],
+  ["额度查询失败：(.*)", "Kiểm tra hạn mức thất bại: $1", [1]],
+  ["加载失败：(.*)", "Không tải được: $1", [1]],
+  ["导入失败：(.*)", "Nhập thất bại: $1", [1]],
+  ["测试失败：(.*)", "Kiểm tra thất bại: $1", [1]],
+  ["保活执行失败：(.*)", "Duy trì phiên thất bại: $1", [1]],
+  ["保活失败：(.*)", "Duy trì phiên thất bại: $1", [1]],
+  ["操作失败：(.*)", "Thao tác thất bại: $1", [1]],
+  ["改名失败：(.*)", "Đổi tên thất bại: $1", [1]],
+  ["批量删除失败：(.*)", "Xóa hàng loạt thất bại: $1", [1]],
+  ["解除冷却失败：(.*)", "Bỏ tạm nghỉ thất bại: $1", [1]],
+  ["视频周额度已耗尽（恢复时间未知）: (.*)", "Đã hết hạn mức video trong tuần (chưa rõ khi nào có lại): $1", [1]],
+  ["⏳ 视频周额度暂停调度至 (.*)", "⏳ Hết hạn mức video trong tuần, tạm nghỉ đến $1"],
+  ["⏳ 冷却 (.*)", "⏳ Tạm nghỉ $1"],
+  ["24h视频: (\\d+)条", "Video 24 giờ: $1"],
+  ["最早一条将于 (.*) 滚出24h窗口", "Video cũ nhất sẽ hết tính vào 24 giờ lúc $1"],
+  ["视频自动冷却至 (.*?)（期间自动跳过该号发视频，图片\\/对话不受影响）", "Tạm nghỉ video đến $1 (không dùng tài khoản này để tạo video; ảnh và trò chuyện vẫn bình thường)"],
+  ["删除失败：(.*)", "Xóa thất bại: $1", [1]],
+  ["更新失败：(.*)", "Cập nhật thất bại: $1", [1]],
+  ["清空失败：(.*)", "Xóa lịch sử thất bại: $1", [1]],
+  ["在线更新失败：(.*)", "Cập nhật thất bại: $1", [1]],
+  ["任务 (.*?) · (.*?) · 已等待 (\\d+) 秒", "Tác vụ $1 · $2 · đã chờ $3 giây", [2]],
+  ["任务 (.*?) · 已等待 (\\d+)s（视频通常 60–120 秒）…", "Tác vụ: $1 · đã chờ $2 giây (video thường mất 60–120 giây)…", [1]],
+  ["🔔 发现新版本 (\\S+) \\((.*)\\)", "🔔 Có phiên bản mới $1 ($2)"],
+  ["发现新更新 \\((.*)\\)", "Có bản cập nhật ($1)"],
+  ["🔔 官方仓库发布了新更新 \\((.*?)\\)：(.*)", "🔔 Kho chính thức có bản cập nhật ($1): $2"],
+  ["✓ 已是最新 (\\S+) \\((.*)\\)", "✓ Đang là bản mới nhất $1 ($2)"],
+  ["(.*) · 已是最新", "$1 · mới nhất"],
+  ["✨ 当前版本核心特性 \\((.*)\\)：", "✨ Tính năng chính của phiên bản ($1):"],
+  ["✓ (.*)，服务正在重启，就绪后将自动刷新页面…", "✓ $1; dịch vụ đang khởi động lại, trang sẽ tự tải lại khi sẵn sàng…", [1]],
+  ["(\\S+) \\((.*?)\\) → (\\S+) \\((.*?)\\)", "$1 ($2) → $3 ($4)"],
+  ["(.*) 等 (\\d+) 个", "$1… (tổng $2 tài khoản)", [1]],
+  ["([✓✗] )(.*)", "$1$2", [2]],
+  ["✓ 会话有效，可正常生成；额度已刷新：(.*?)%", "✓ Phiên hợp lệ, có thể tạo nội dung; đã làm mới hạn mức: đã dùng $1%"],
+  ["✓ 会话有效，可正常生成；额度读取失败：(.*)", "✓ Phiên hợp lệ, có thể tạo nội dung; không đọc được hạn mức: $1", [1]],
+  ["✓ 已成功更新至最新版本 (.+?) \\(([^()]*)\\)，服务正在重启，就绪后将自动刷新页面…", "✓ Đã cập nhật lên phiên bản mới nhất $1 ($2); dịch vụ đang khởi động lại, trang sẽ tự tải lại khi sẵn sàng…"],
+  ["指定账号 (.+?) 不存在或已禁用", "Tài khoản $1 không tồn tại hoặc đã tắt"],
+  ["请求参数校验失败：(.*)", "Dữ liệu gửi lên không hợp lệ: $1", [1]],
+  ["会话正常 \\(VM: (.*?)\\)", "Phiên bình thường (VM: $1)"],
+  ["会话有效 · 自动保活 \\(VM: (.*?)\\)", "Phiên hợp lệ · tự động duy trì phiên (VM: $1)"],
+  ["任务异常: (.*)", "Lỗi tác vụ: $1", [1]],
+  ["生成失败: (.*)", "Tạo nội dung thất bại: $1", [1]],
+  ["助手超时: (.*)", "Muse không trả lời kịp: $1", [1]],
+  ["内部错误: (.*)", "Lỗi nội bộ: $1", [1]],
+  ["缺少核心 cookie：(.*?)，该账号可能无法生成", "Thiếu Cookie bắt buộc: $1; tài khoản này có thể không tạo được nội dung"],
+  ["(\\w+)；额度缓存未更新", "$1; vẫn giữ số liệu hạn mức cũ"],
+  ["测试未确认（保留账号状态）: (.*)", "Kiểm tra chưa có kết luận (giữ nguyên trạng thái tài khoản): $1", [1]],
+  ["保活认证失败: (.*)", "Duy trì phiên thất bại do phiên không hợp lệ: $1", [1]],
+  ["保活未确认（保留账号状态）: (.*)", "Duy trì phiên chưa có kết luận (giữ nguyên trạng thái tài khoản): $1", [1]],
+  ["额度查询失败: (.*)", "Kiểm tra hạn mức thất bại: $1", [1]],
+  ["非法文件名: (.*)", "Tên tệp không hợp lệ: $1"],
+  ["删除失败: (.*)", "Xóa thất bại: $1", [1]],
+  ["下载 GitHub 更新包失败 \\(HTTP (\\d+)\\)", "Không tải được gói cập nhật từ GitHub (HTTP $1)"],
+  ["已成功更新至最新版本 (.+?) \\(([^()]*)\\)", "Đã cập nhật lên phiên bản mới nhất $1 ($2)"],
+  ["Git commit 失败: (.*)", "Git commit thất bại: $1", [1]],
+  ["Git push 失败: (.*)", "Git push thất bại: $1", [1]],
+  ["Chromium 启动失败: (.*)", "Không khởi động được Chromium: $1", [1]],
+  ["\\/api\\/session 网络请求失败 \\((\\w+)\\)；请检查服务器网络\\/代理后重试", "Không gọi được /api/session ($1), hãy kiểm tra mạng của máy chủ hoặc proxy rồi thử lại"],
+  ["\\/api\\/session HTTP (\\d+)：访问被拒绝，请检查服务器出口\\/地区\\/访问限制；不能据此判定 Cookie 失效", "/api/session HTTP $1: bị từ chối truy cập, hãy kiểm tra IP đầu ra, khu vực và giới hạn truy cập của máy chủ; chưa thể kết luận Cookie hết hiệu lực"],
+  ["\\/api\\/session HTTP (\\d+)：上游请求未成功，请稍后重试并检查服务器网络", "/api/session HTTP $1: Muse không xử lý được yêu cầu, hãy thử lại sau và kiểm tra mạng của máy chủ"],
+  ["模型未生成媒体，仅返回文本: (.*)", "Muse không tạo ảnh hay video mà chỉ trả lời: $1"],
+  ["未能取回生成结果: 未知", "Không tải được kết quả: không rõ nguyên nhân"],
+  ["未能取回生成结果: 解析失败 (.*)", "Không tải được kết quả: không đọc được dữ liệu $1"],
+  ["未能取回生成结果: (.*)", "Không tải được kết quả: $1", [1]],
+  ["期望生成视频，但提取成品类型为图片 \\((.*?)\\)，拒绝以图片冒充视频交付", "Yêu cầu tạo video nhưng Muse chỉ trả về ảnh ($1), nên không lấy ảnh thay cho video"],
+  ["期望生成视频，但下载成品类型为图片 \\((.*?)\\)，拒绝以图片冒充视频交付", "Yêu cầu tạo video nhưng tệp tải về là ảnh ($1), nên không lấy ảnh thay cho video"],
+  ["CDP (\\S+) 超时", "Trình duyệt phản hồi quá lâu (CDP $1)"],
+  ["✗ (.+)", "✗ $1", [1]],
+];
+/* 与 I18N_EN_HTML 逐条对应 */
+const I18N_VI_HTML = {
+  "extension-upgrade-notice": "<b>Quan trọng: hãy tự cập nhật tiện ích trình duyệt lên bản 1.0.3</b><br>Cập nhật dịch vụ không tự cập nhật tiện ích đã cài. Hãy tải gói mới, chép đè vào thư mục tiện ích cũ, rồi vào <code>chrome://extensions</code> hoặc <code>edge://extensions</code> bấm nút tải lại (Reload). Mỗi hồ sơ trình duyệt phải cập nhật riêng.<br><a href=\"/admin/extension\">Tải tiện ích 1.0.3</a>; nếu dùng userscript, hãy cập nhật lên bản 1.1.2.",
+  "repo-status-desc": "Đang so sánh phiên bản đang chạy với phiên bản mới nhất trên kho GitHub chính thức… (khi cập nhật, khóa trong <code>.env</code>, tài khoản và ảnh, video trong <code>data/</code> được giữ nguyên)",
+  "auth-banner": "<b>Nhập API Key trước để trang tải được dữ liệu</b><br><span style=\"color:var(--muted)\">API Key là khóa truy cập riêng của dịch vụ này, để người khác không dùng mất hạn mức Muse của bạn. Đây <b style=\"color:var(--text)\">không phải</b> mật khẩu Muse, mà là một chuỗi ngẫu nhiên được tạo khi triển khai.<br>Dán khóa vào là trang tự kiểm tra và dùng ngay. Bấm Lưu hoặc nhấn Enter để lần sau mở trang tự dùng khóa này.</span>",
+  "model-names-hint": "Tên mô hình: <code>muse-spark</code> (trò chuyện, viết mã), <code>muse-image</code> (tạo ảnh), <code>muse-video</code> (tạo video). Ví dụ đầy đủ có trong trang Tài liệu tích hợp.",
+  "add-account-hint": "Sao chép chuỗi Cookie <b>muse.ai</b> từ trình duyệt rồi dán vào đây. Cookie bắt buộc: <code>hatch_sess</code>. <code>hatch_vml</code> là token không gian làm việc, không bắt buộc; thiếu vẫn nhập được. Để nhập nhiều tài khoản, ghi mỗi dòng một tài khoản theo dạng <code>tên | chuỗi Cookie</code> (có thể bỏ tên).",
+  "keepalive-hint": "Hệ thống <b>tự duy trì phiên mỗi 15 phút (gia hạn máy ảo 48 giờ và tự gia hạn đăng nhập One-Tap 30/90 ngày)</b> và <b>luân phiên đều các tài khoản (LRU)</b>. Nút Kiểm tra sẽ mở muse.ai thật để xem phiên còn dùng được không.",
+  "ext-unzip-hint": "Giải nén vào một thư mục bạn sẽ không xóa, ví dụ <code>D:\\muse2api-extension</code>.",
+  "ext-load-steps": "<li>Gõ <code>chrome://extensions</code> vào thanh địa chỉ rồi nhấn Enter</li><li>Bật <b>Developer mode</b> (Chế độ dành cho nhà phát triển) ở góc trên bên phải</li><li>Bấm <b>Load unpacked</b> (Tải tiện ích đã giải nén) ở góc trên bên trái</li><li>Chọn <b>thư mục</b> vừa giải nén ở bước 1 (không chọn từng tệp bên trong)</li>",
+  "ext-login-hint": "Mở <code>https://muse.ai/</code> trong trình duyệt của bạn và đăng nhập (đến khi thấy màn hình trò chuyện), sau đó bấm biểu tượng tiện ích trên thanh công cụ, điền hai giá trị bên dưới rồi bấm “Read and import”.",
+  "cli-script-hint": "Nếu quen dùng dòng lệnh, hoặc muốn đăng nhập bằng một trình duyệt riêng (không đụng tới trình duyệt hằng ngày), bạn có thể dùng script này. Script chỉ cần thư viện chuẩn của Python, <b>không phải cài thêm gì qua pip</b>.",
+  "vml-role": "Token không gian làm việc; <b>không bắt buộc khi nhập</b>",
+  "lifetime-hint": "Phiên còn dùng được hay không là do Muse quyết định. hatch_vml là token không gian làm việc, không bắt buộc, có thể thiếu hoặc được cấp lại; chỉ thiếu hay hết hạn token này thì chưa thể kết luận tài khoản mất hiệu lực. Sau khi nhập, hãy bấm Kiểm tra; chỉ khi gặp HTTP 401 mới cần đăng nhập và nhập lại.",
+  "docs-intro": "API theo chuẩn của OpenAI, dự án của bạn chỉ cần đổi <code>base_url</code> và <code>api_key</code>.<br>BASE URL: <code id=\"dBase\">—</code>",
+  "models-hint": "Đây là ba khả năng thật của Muse: <b>Muse Spark</b> (ngôn ngữ, viết mã), <b>Muse Image</b> (tạo ảnh), <b>Muse Video</b> (tạo video). Trang muse.ai tự chọn cách xử lý và không có phần chọn mô hình, nên trường <code>model</code> chỉ để tương thích: các tên quen thuộc như <code>gpt-4o</code>, <code>claude-sonnet-4</code>, <code>dall-e-3</code> tự được chuyển sang khả năng tương ứng.",
+  "auth-hint": "Trừ <code>/healthz</code>, <code>/readyz</code> và <code>/v1/media/*</code>, mọi API đều cần <code>Authorization: Bearer &lt;API Key&gt;</code>. API Key được đặt trong <code>MUSE2API_KEY</code> của tệp <code>/opt/muse2api/.env</code> trên máy chủ.",
+  "model-alias-hint": "<b>Điền tên mô hình nào cũng dùng được</b>: các tên quen thuộc (<code>gpt-4o</code>, <code>gpt-5</code>, <code>claude-sonnet-4</code>, <code>deepseek-chat</code>, <code>gemini-2.5-pro</code>…) tự được chuyển sang khả năng tương ứng; tên lạ được gửi nguyên trạng. Muse vốn tự chọn cách xử lý nên kết quả không đổi.",
+  "tool-calls-hint": "<b>Về gọi công cụ:</b><br>Muse không có sẵn <code>tool_calls</code> và từng từ chối khi được yêu cầu “xuất JSON gọi công cụ”, nên mặc định trường <code>tools</code> bị bỏ qua, yêu cầu được trả lời như trò chuyện bình thường và không báo lỗi.<br>Muốn thử, hãy bật Gọi công cụ (thử nghiệm) trong Cài đặt vận hành, hoặc thêm header <code>X-Muse2api-Tool-Protocol: 1</code> cho từng yêu cầu. Dịch vụ sẽ hỏi Muse bước tiếp theo theo cách khác, kiểm tra tham số rồi trả về <code>tool_calls</code> chuẩn. Muse có làm theo ổn định hay không còn tùy Muse, nên hãy thử ở quy mô nhỏ trước.",
+  "col-enabled": "Bật",
+  "ext-why-hint": "Dùng một tiện ích trình duyệt nhỏ để đồng bộ <b>phiên muse.ai bạn đã đăng nhập sẵn trên máy mình</b>. Không cần cài Python, không cần mở terminal, không cần gõ lệnh.<br><b>Vì sao phải dùng tiện ích:</b> Cookie phiên đăng nhập của muse.ai được đánh dấu <code>httpOnly</code>, script trong trang (gõ <code>document.cookie</code> trong F12, bookmarklet) không đọc được; chỉ API <code>cookies</code> của tiện ích trình duyệt mới đọc được.",
+  "manual-copy-hint": "Nếu không muốn cài tiện ích, bạn có thể tự sao chép chuỗi Cookie. Lưu ý là lấy từ <b>phần tiêu đề yêu cầu trong bảng Network</b>, không phải từ Console: dòng <code>cookie:</code> trong tiêu đề yêu cầu <b>có cả các Cookie httpOnly</b> mà Console không đọc được.",
+  "manual-copy-steps": "<li>Mở và đăng nhập <code>https://muse.ai/</code> trong trình duyệt của bạn, dừng ở màn hình trò chuyện</li><li>Nhấn <kbd>F12</kbd> để mở công cụ nhà phát triển, chuyển sang bảng <b>Network</b> (Mạng)</li><li>Nhấn <kbd>F5</kbd> để tải lại trang cho danh sách yêu cầu hiện ra</li><li>Bấm vào <b>một yêu cầu muse.ai bất kỳ</b> trong danh sách (yêu cầu đầu tiên cũng được)</li><li>Ở bên phải, mở <b>Headers</b> (Tiêu đề) → kéo xuống <b>Request Headers</b> (Tiêu đề yêu cầu)</li><li>Tìm dòng bắt đầu bằng <code>cookie:</code> và <b>sao chép toàn bộ phần sau dấu hai chấm</b> (từ <code>hatch_sess=</code> đến hết dòng)</li><li>Dán vào ô ở cách 3 rồi bấm Nhập tài khoản</li>",
+  "manual-copy-warn": "Lưu ý: lấy dòng <code>cookie:</code> trong <b>tiêu đề yêu cầu</b>, không phải “tiêu đề phản hồi”. Dòng <code>set-cookie</code> trong tiêu đề phản hồi chỉ có một phần Cookie nên sẽ bị thiếu.",
+};
+/* 服务端仍用英文返回的提示 → 中文原文。core.js 的 api() 先换成中文，再由 t() 译成当前语言。 */
+const I18N_SERVER_ZH = {
+  "Use http://host:port, socks5://host:port or socks5h://host:port": "代理地址格式不正确，请使用 http://host:port、socks5://host:port 或 socks5h://host:port",
+  "Invalid proxy URL; use http://user:password@host:port or socks5://user:password@host:port": "代理链接格式不正确，请使用 http://user:password@host:port 或 socks5://user:password@host:port",
+  "Proxy credentials must use Latin-1 characters": "代理用户名和密码只能使用拉丁字符",
+  "Proxy connection or authentication failed": "无法连接代理，或用户名、密码有误",
+  "Image queue is full; retry later": "图片队列已满，请稍后重试",
+};
+const serverText = msg => I18N_SERVER_ZH[String(msg).replace(/^Value error, /, '')] || msg;
+/* 供 i18n.js 调用；这里的词条优先于 I18N_EN。 */
+const localRegexps = rows => rows.map(([re, text, nested]) => [new RegExp('^' + re + '$', 's'), text, nested]);
+function localText(k){
+  if (Object.hasOwn(I18N_LOCAL, k)) return I18N_LOCAL[k][LANG === 'vi' ? 1 : 0];
+  return LANG === 'vi' && Object.hasOwn(I18N_VI, k) ? I18N_VI[k] : undefined;
+}
+let localPatternCache;
+function localPatterns(english){
+  // 越南语只翻译标明的捕获组：账号名、文件名和提示词保持原样
+  return localPatternCache ||= [
+    ...localRegexps(I18N_LOCAL_PATTERNS.map(([re, en, vi, nested = []]) => [re, LANG === 'vi' ? vi : en, nested])),
+    ...(LANG === 'vi' ? localRegexps(I18N_VI_PATTERNS.map(([re, vi, nested = []]) => [re, vi, nested])) : []),
+    ...english,
+  ];
+}
+function localHtml(key){ return LANG === 'vi' ? I18N_VI_HTML[key] : undefined; }
+
 /* ================= 界面语言 / UI language =================
  * 中文是源语言；英文通过下面的词典在渲染时替换（静态文本、动态插入的节点、alert/confirm/prompt）。
  * 新增中文文案时，请在 I18N_EN（整句）或 I18N_EN_PATTERNS（含变量）里补上英文。 */
 const LANG_STORE = 'muse2api_lang';
 const LANG = (() => {
-  try { const v = localStorage.getItem(LANG_STORE); if (v === 'zh' || v === 'en') return v; } catch (e) {}
-  return /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+  try { const v = localStorage.getItem(LANG_STORE); if (['zh', 'en', 'vi'].includes(v)) return v; } catch (e) {}
+  return /^(zh|vi)\b/i.exec(navigator.language || '')?.[1].toLowerCase() || 'en';
 })();
 function setLang(v){
   try { localStorage.setItem(LANG_STORE, v); } catch (e) {}
@@ -2312,13 +3422,15 @@ const I18N_EN_PATTERNS = ([
 const HAN_RE = /[㐀-鿿！-～　-〿]/;
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function t(s, depth = 0){
-  if (LANG !== 'en' || typeof s !== 'string' || !HAN_RE.test(s) || depth > 4) return s;
+  if (LANG === 'zh' || typeof s !== 'string' || !HAN_RE.test(s) || depth > 4) return s;
   const k = s.trim();
+  const own = localText(k);
+  if (own !== undefined) return s.replace(k, () => own);
   if (hasOwn(I18N_EN, k)) return s.replace(k, () => I18N_EN[k]);
-  for (const [re, rep] of I18N_EN_PATTERNS) {
+  for (const [re, rep, nested] of localPatterns(I18N_EN_PATTERNS)) {
     if (!re.test(k)) continue;
     // 捕获组（多为嵌套的服务端消息）也递归翻译
-    const out = k.replace(re, (...m) => rep.replace(/\$(\d)/g, (_, i) => t(m[+i] ?? '', depth + 1)));
+    const out = k.replace(re, (...m) => rep.replace(/\$(\d)/g, (_, i) => !nested || nested.includes(+i) ? t(m[+i] ?? '', depth + 1) : m[+i] ?? ''));
     return s.replace(k, () => out);
   }
   if (k.includes('\n')) return s.replace(k, () => k.split('\n').map(line => t(line, depth + 1)).join('\n'));
@@ -2327,7 +3439,7 @@ function t(s, depth = 0){
 const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 const I18N_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA']);
 function translateTree(root){
-  if (LANG !== 'en' || !root) return;
+  if (LANG === 'zh' || !root) return;
   if (root.nodeType === 3) {
     const p = root.parentElement;
     if (p && !I18N_SKIP.has(p.tagName) && !p.closest('[data-no-i18n]')) {
@@ -2340,7 +3452,7 @@ function translateTree(root){
   const blocks = root.matches('[data-i18n]') ? [root] : [];
   blocks.push(...root.querySelectorAll('[data-i18n]'));
   for (const el of blocks) {
-    const html = I18N_EN_HTML[el.dataset.i18n];
+    const html = localHtml(el.dataset.i18n) || I18N_EN_HTML[el.dataset.i18n];
     if (html && !el.dataset.i18nDone) { el.innerHTML = html; el.dataset.i18nDone = '1'; }
   }
   for (const el of [root, ...root.querySelectorAll('*')]) {
@@ -2359,8 +3471,8 @@ function translateTree(root){
   nodes.forEach(translateTree);
 }
 document.getElementById('langSel').value = LANG;
-if (LANG === 'en') {
-  document.documentElement.lang = 'en';
+if (LANG !== 'zh') {
+  document.documentElement.lang = LANG;
   document.title = t(document.title);
   translateTree(document.body);
   new MutationObserver(muts => {
@@ -2388,6 +3500,7 @@ let authOK = null;
 function setAuth(ok){
   if (authOK === ok) return;
   authOK = ok;
+  if (!ok && typeof clearManagementData === 'function') clearManagementData();
   $('authBanner').classList.toggle('show', !ok);
   $('keyBox').classList.toggle('ok', ok);
   $('keyBox').classList.toggle('miss', !ok);
@@ -2428,6 +3541,7 @@ async function saveKey(remember = true){
     return;
   }
   if (attempt !== keyAttempt) return;
+  if (candidate !== KEY && typeof clearManagementData === 'function') clearManagementData();
   KEY = candidate;
   setAuth(true);
   if (remember){
@@ -2456,7 +3570,7 @@ async function api(path, opts){
   const requestKey = KEY;
   const checksAuth = ['/admin/status', '/admin/accounts', '/admin/apikey'].includes(path);
   if (requestKey) opts.headers['Authorization'] = 'Bearer ' + requestKey;
-  const r = await fetch(path, opts);
+  const r = await fetch(path, opts).catch(() => { throw new Error('无法连接服务，请检查网络，或稍后再试'); });
   const txt = await r.text();
   let data; try { data = JSON.parse(txt); } catch(e){ data = null; }
   // Public update checks, proxy errors and responses for previous keys cannot prove login.
@@ -2491,6 +3605,7 @@ async function api(path, opts){
       };
       msg = statusHints[r.status] || ('服务返回了无法解析的响应 (HTTP ' + r.status + ')，请稍后重试或查看服务器日志');
     }
+    if (typeof serverText === 'function') msg = serverText(msg);
     throw new Error(msg || ('HTTP ' + r.status));
   }
   return data;
@@ -3081,6 +4196,8 @@ function _normTaskStatus(st){
   return st || '';
 }
 
+const taskStatusText = st => ({succeeded: '已完成', processing: '处理中', queued: '排队中', failed: '失败'})[_normTaskStatus(st)] || st;
+
 function updateTaskStats(ts){
   let done = 0, run = 0, queue = 0, fail = 0;
   for (const item of ts){
@@ -3177,7 +4294,7 @@ function renderTasks(){
     if (item.result && item.result.url){
       out = `<a class="task-res-link" href="${esc(item.result.url)}" target="_blank">查看结果 ↗</a>${item.result.bytes ? ` <span class="mono">${fmtBytes(item.result.bytes)}</span>` : ''}`;
     } else if (item.error){
-      out = `<span style="color:var(--bad)">${esc(item.error).slice(0,120)}</span>`;
+      out = `<span style="color:var(--bad)" title="${esc(item.error)}">${esc(t(item.error).slice(0,120))}</span>`;
     }
     const kindBadge = item.kind === 'video'
       ? '<span class="badge info">视频</span>'
@@ -3185,8 +4302,8 @@ function renderTasks(){
     return `<tr>
       <td class="mono"><b style="color:var(--text)">${esc(item.id)}</b>${item.account ? `<br><small>${esc(accountText)} · #${item.attempt || 1}</small>` : ''}</td>
       <td>${kindBadge}</td>
-      <td><span class="ellip" title="${esc(item.prompt)}">${esc(item.prompt)}</span></td>
-      <td><span class="badge ${cls}">${esc(item.status)}</span></td>
+      <td data-no-i18n><span class="ellip" title="${esc(item.prompt)}">${esc(item.prompt)}</span></td>
+      <td><span class="badge ${cls}">${esc(taskStatusText(item.status))}</span></td>
       <td class="mono">${taskDuration(item)}</td>
       <td class="mono">${fmtTime(item.created_at)}</td>
       <td>${out}</td>
@@ -3515,7 +4632,7 @@ async function runImage(){
     while (r.status !== 'completed') {
       if (Date.now() >= deadline) throw new Error('等待超过 15 分钟，请在任务记录查看结果，勿重复提交');
       if (r.status === 'failed') throw new Error(r.error || '图片生成失败');
-      box.textContent = `任务 ${taskId} · ${r.status} · 已等待 ${Math.floor((Date.now()-t0)/1000)} 秒`;
+      box.textContent = `任务 ${taskId} · ${taskStatusText(r.status)} · 已等待 ${Math.floor((Date.now()-t0)/1000)} 秒`;
       await new Promise(resolve => setTimeout(resolve, 3000));
       try {
         r = await api('/v1/images/tasks/' + encodeURIComponent(taskId));
@@ -3562,7 +4679,7 @@ async function runVideo(){
         box.innerHTML = `<b style="color:var(--bad)">✗ 生成失败</b><pre class="out">${esc(s.error||'')}</pre>`;
         btn.disabled = false; btn.textContent = '开始生成视频';
       }else{
-        box.innerHTML = `<span class="spin"></span>任务 ${esc(s.status)} · 已等待 ${el}s（视频通常 60–120 秒）…`;
+        box.innerHTML = `<span class="spin"></span>任务 ${esc(taskStatusText(s.status))} · 已等待 ${el}s（视频通常 60–120 秒）…`;
         setTimeout(tick, 4000);
       }
     };
@@ -3582,12 +4699,12 @@ function renderSettings(d) {
   for (const el of settingInputs()) {
     const value = d.settings[el.name], own = d.overridden.includes(el.name);
     if (el.type === 'checkbox') el.checked = !!value; else el.value = value;
-    el.title = own ? '已在此修改；启动默认值：' + settingText(d.defaults[el.name]) : '';
+    el.title = own ? '已在此修改；启动默认值：' + settingText(d.defaults[el.name], el) : '';
   }
   $('liveSettingsReset').style.display = d.overridden.length ? '' : 'none';
   $('noiseMissing').style.display = d.noise_available ? 'none' : '';
 }
-const settingText = v => typeof v === 'boolean' ? (v ? '开' : '关') : String(v);
+const settingText = (v, el) => typeof v === 'boolean' ? (v ? '开' : '关') : [...(el.options || [])].find(o => o.value === v)?.text ?? String(v);
 
 async function loadSettings() {
   try { renderSettings(await api('/admin/settings')); } catch (e) { /* 未登录时由顶部横幅提示 */ }
@@ -3625,7 +4742,7 @@ function renderTransport(t, pool) {
     : t.noise_paused_sec ? `直连连续失败，暂时改用 Chromium，约 ${Math.ceil(t.noise_paused_sec / 60)} 分钟后重试` : '直连 Muse，不启动浏览器';
   $('transportJobs').textContent = `直连 ${t.jobs.noise} · 浏览器 ${t.jobs.browser} · 直连失败改用浏览器 ${t.jobs.fallback}`;
   $('transportFallback').textContent = t.last_fallback
-    ? new Date(t.last_fallback.at * 1000).toLocaleString() + ' · ' + window.t(t.last_fallback.reason) : '—';
+    ? fmtTime(t.last_fallback.at) + ' · ' + window.t(t.last_fallback.reason) : '—';
   if (pool) $('poolCapacity').textContent = `空闲账号 ${pool.idle} / ${pool.usable} · 视频可用 ${pool.video_idle} · 槽位 ${pool.slots_active} / ${pool.slots}`;
 }
 
@@ -3679,18 +4796,18 @@ async function loadRepoStatus(force){
         ? (s.has_update ? 'Update available' : s.up_to_date === true ? 'Up to date' : 'Version status unconfirmed')
         : (s.has_update ? '有更新' : s.up_to_date === true ? '已是最新' : '版本状态待确认');
     badge.className = 'badge ' + (notify ? 'warn' : s.up_to_date === true ? 'ok' : 'mute');
-    badge.textContent = `${state} · ${lVer} (${s.local_sha || 'unknown'})`;
+    badge.textContent = `${state} · ${lVer} (${s.local_sha || '—'})`;
     topBtn.classList.toggle('updpill-alert', !!notify);
     topBtn.innerHTML = `📦 <span id="repoTopTxt">${esc(lVer)}${s.has_update && !notify ? '' : ' · ' + esc(state)}</span>`;
-    const bannerHighlights = LANG === 'en' ? (s.highlights_en || s.highlights) : s.highlights;
-    $('updBannerVer').textContent = rVer + ' (' + (s.remote_sha || 'unknown') + ')';
+    const bannerHighlights = LANG !== 'zh' ? (s.highlights_en || s.highlights) : s.highlights;
+    $('updBannerVer').textContent = rVer + ' (' + (s.remote_sha || '—') + ')';
     $('updBannerMsg').textContent = s.managed_deployment
       ? (LANG === 'en' ? 'Rebuild and switch the configured image to update.' : '请从配置的仓库分支重建并切换镜像。')
       : ((bannerHighlights || [])[0] || s.remote_msg || state);
     banner.classList.toggle('show', !!notify && !!s.remote_sha);
-    desc.innerHTML = `${LANG === 'en' ? 'Installed version: ' : '当前已部署版本：'}<code>${esc(lVer)}</code>（Commit: <code>${esc(s.local_sha || '—')}</code>） · ` +
+    desc.innerHTML = `${LANG === 'en' ? 'Installed version: ' : '当前已部署版本：'}<code>${esc(lVer)}</code>（提交 <code>${esc(s.local_sha || '—')}</code>） · ` +
       `${LANG === 'en' ? 'Update source: ' : '更新来源：'}<a href="${esc(s.repo_url)}" target="_blank">${esc(s.repo_url)}</a> / <code>${esc(s.repo_ref || 'main')}</code><br>` +
-      `${LANG === 'en' ? 'Remote version: ' : '远端版本：'}<code>${esc(s.remote_version || '未知')}</code>（Commit: <code>${esc(s.remote_sha || '—')}</code>）` +
+      `${LANG === 'en' ? 'Remote version: ' : '远端版本：'}<code>${esc(s.remote_version || '未知')}</code>（提交 <code>${esc(s.remote_sha || '—')}</code>）` +
       (s.check_error ? `<br>${esc(s.check_error)}` : '') +
       (s.managed_deployment ? '<br>此实例通过镜像部署，更新需从上述分支构建并切换容器。' : '');
     for (const id of ['btnRepoPull', 'btnBannerUpgrade']) {
@@ -3698,7 +4815,7 @@ async function loadRepoStatus(force){
     }
 
     let html = '';
-    const highlights = (LANG === 'en' && Array.isArray(s.highlights_en) && s.highlights_en.length) ? s.highlights_en : s.highlights;
+    const highlights = (LANG !== 'zh' && Array.isArray(s.highlights_en) && s.highlights_en.length) ? s.highlights_en : s.highlights;
     if (Array.isArray(highlights) && highlights.length){
       html += `<div style="margin-bottom:8px"><b style="color:var(--text)">✨ 当前版本核心特性 (${esc(rVer)})：</b><ul style="margin:4px 0 0 18px;padding:0;color:var(--muted)">` +
         highlights.map(h => `<li>${esc(h)}</li>`).join('') + `</ul></div>`;
@@ -3718,9 +4835,7 @@ async function loadRepoStatus(force){
 
 async function upgradeNow(){
   if (_lastRepoStatus?.managed_deployment) return toast('此实例通过镜像部署，请从配置的仓库分支更新容器', 'warn');
-  const upgradePrompt = (LANG === 'en' ? 'Update and restart from ' : '确定从 ')
-    + (_lastRepoStatus?.repo_url || '') + ' / ' + (_lastRepoStatus?.repo_ref || 'main')
-    + (LANG === 'en' ? '?' : ' 更新并重启服务吗？');
+  const upgradePrompt = `确定从 ${_lastRepoStatus?.repo_url || ''} / ${_lastRepoStatus?.repo_ref || 'main'} 更新并重启服务吗？`;
   if (!confirm(upgradePrompt)) return;
   const btn1 = $('btnRepoPull'), btn2 = $('btnBannerUpgrade');
   if (btn1) { btn1.disabled = true; btn1.innerHTML = '<span class="spin"></span>正在在线更新…'; }
@@ -3788,12 +4903,14 @@ async function loadStatus(){
       $('pSvc').innerHTML = '<span class="led"></span>服务 <b>待登录</b>';
     } else {
       $('pSvc').className = 'pill off';
-      $('pSvc').innerHTML = '<span class="led"></span>服务 <b>' + esc(e.message).slice(0,28) + '</b>';
+      $('pSvc').innerHTML = '<span class="led"></span>服务 <b>' + esc(t(e.message).split(/[，,;；(]/)[0].slice(0,40)) + '</b>';
     }
   }
 }
 
-function refreshAll(){ loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false); }
+function refreshAll(){
+  loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false);
+}
 
 refreshAll();
 setInterval(() => {
