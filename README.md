@@ -345,6 +345,16 @@ Extension 1.0.3 requires a manual reload in every browser profile. Update checks
 
 ## 📖 API 调用示例
 
+### Quản lý tài khoản và proxy / Account and proxy management
+
+- Trong Admin, chọn **Tiếng Việt** hoặc English. Danh sách tài khoản có tìm kiếm, lọc trạng thái và phân trang. Trạng thái xác minh tài khoản và tình trạng kết nối proxy được theo dõi riêng.
+- Tab **Proxy** cho phép nhập địa chỉ theo từng dòng, kiểm tra, tắt/bật, đổi tên và gán proxy đã kiểm tra cho tài khoản được chọn. Cả kho proxy và danh sách proxy khi nhập tài khoản đều nhận `host:port:user:password` hoặc `host:port` với bộ chọn HTTP/SOCKS5. URL đã có giao thức giữ nguyên giao thức. Kiểm tra định kỳ xác minh kết nối HTTPS tới `https://example.com/`, thử lại một lần trước khi cách ly; proxy bị cách ly được kiểm tra lại sau 30 giây đến 10 phút. Trong lúc đó tác vụ tự chuyển sang tài khoản khác. Proxy đang được gán không thể xóa, và tài khoản đang có tác vụ không thể đổi proxy.
+- **Đăng nhập bằng trình duyệt** trong trang tài khoản mở một cửa sổ riêng trên máy đang chạy ứng dụng. Bạn tự đăng nhập muse.ai trong cửa sổ đó, rồi bấm lưu để đưa phiên vào tài khoản; cửa sổ và hồ sơ tạm bị xóa ngay sau đó. Cần Chrome/Chromium có giao diện desktop và mở Admin qua localhost. Cửa sổ tự đóng sau 20 phút.
+- SQLite là tùy chọn lưu trữ tài khoản và tác vụ. Đặt `MUSE2API_STORAGE_BACKEND=sqlite` trước khi khởi động. Lần đầu sẽ nhập JSON hiện có vào `data/store.sqlite3` trong một giao dịch và giữ lại file JSON cũ. Sao lưu thư mục dữ liệu trước khi chuyển đổi; chạy một tiến trình ứng dụng cho mỗi kho dữ liệu. Chuyển về JSON sẽ dùng bản JSON đã giữ lại, không đồng bộ các thay đổi mới từ SQLite. Danh sách proxy được lưu tại `data/proxies.json`. Bảo vệ quyền truy cập thư mục dữ liệu và các bản sao lưu.
+- Giao diện có tiếng Trung, Anh và Việt. Chữ gốc là tiếng Trung; bản tiếng Việt và các chuỗi riêng của nhánh này nằm trong `web/js/i18n-local.js`. `python tests/test_admin_i18n_coverage.py` liệt kê những câu chưa dịch.
+- Khi kéo code mới từ upstream mà `admin.html` bị xung đột, không cần sửa tay: chạy `python3 tools/build_admin.py` để tạo lại.
+- Đo tốc độ ghi dữ liệu bằng `python tools/benchmark_storage.py` với dữ liệu giả và thư mục tạm, không cần tài khoản thực.
+
 ### 账号独立代理 / Per-account proxy
 
 在账号池点击账号旁的 **代理 / Proxy**：
@@ -663,6 +673,7 @@ Nginx 反代需把 `client_max_body_size` 调到 200M 左右，否则大素材�
 | `MUSE2API_STREAM_REASONING` | `1` | 对话附带思考过程（`reasoning_content`），设为 `0` 关闭 |
 | `MUSE2API_TOOL_PROTOCOL` | `0` | 实验性工具调用，见 1.3 |
 | `MUSE2API_MAX_TASKS` | `0` | 任务记录最多保留条数，`0` 不限；只淘汰 24 小时前已结束的记录，不删媒体文件 |
+| `MUSE2API_STORAGE_BACKEND` | `json` | 账号和任务存储：`json` 或 `sqlite`（首次启动事务迁移，保留旧 JSON） |
 | `MUSE2API_REPOSITORY` | 空 | 在线升级使用的 GitHub 仓库（`用户/仓库`）；留空时用本地 git 的 `origin`，没有 git 时用上游仓库 |
 | `MUSE2API_IMAGE_TIMEOUT` | `240` | 生图超时上限（秒） |
 | `MUSE2API_VIDEO_TIMEOUT` | `600` | 生视频超时上限（秒） |
