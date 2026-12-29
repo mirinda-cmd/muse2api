@@ -742,6 +742,80 @@
     .inv-table td:nth-child(5){grid-area:3 / 2;text-align:right}
     .inv-table td.none{display:none}
   }
+
+  /* ---------- 账号页 ---------- */
+  /* 导入主按钮与清空同一行，浏览器登录单独一行 */
+  .add-acc-actions .primary-lg+.ghost+.secondary{flex:1 1 100%}
+  .acc-proxy .add-acc-grid{align-items:start}
+  .acc-proxy .hint{margin:4px 0 12px}
+  .acc-proxy .add-acc-grid .hint{margin:6px 0 0}
+  .acc-proxy-all{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+  .acc-proxy-all .hint{margin:0 0 10px}
+  .acc-proxy-all button{white-space:normal}
+
+  /* 账号表：列宽紧凑，行高统一 */
+  #poolBody td:first-child{min-width:130px}
+  #poolBody td:first-child b{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #poolBody div.proxy-summary{line-height:1.5;margin-top:2px}
+  #poolBody div.proxy-summary.mono{max-width:220px;font-size:11px}
+  #poolBody div.proxy-user,#poolBody .proxy-user+.proxy-summary{display:inline}
+  #poolBody .proxy-user+.proxy-summary::before{content:" · "}
+  #poolBody .proxy-summary.mono:not([data-no-i18n]),#poolBody td.ellip,#poolBody td.mono div.note-ellip,
+  #poolBody td:nth-child(4) .mono,#poolBody td:nth-child(5) .mono,#poolBody td:nth-child(8){font-family:inherit}
+  #poolBody td:nth-child(2){font-size:11px}
+  #poolBody td:nth-child(3) .badge{display:block;width:fit-content;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+  #poolBody td:nth-child(3) .badge+.badge{margin-top:4px}
+  #poolBody td:nth-child(5),#poolBody td:nth-child(8){white-space:nowrap}
+  #poolBody td:nth-child(4) div,#poolBody td:nth-child(5) div{line-height:1.45;margin-top:1px!important}
+
+  /* 操作列固定在右侧，窄屏横向滚动时仍可点到 */
+  #tab-pool th:last-child,#poolBody td:last-child:not(.empty){position:sticky;right:0;z-index:1;background:var(--bg2)}
+  #poolBody td:last-child:not(.empty){
+    background:linear-gradient(var(--row,transparent),var(--row,transparent)),linear-gradient(rgba(8,12,21,.35),rgba(8,12,21,.35)),var(--panel2)
+  }
+  #poolBody tr:nth-child(even){--row:rgba(255,255,255,.014)}
+  #poolBody tr:hover{--row:rgba(79,140,255,.065)}
+  #poolBody td:last-child:has(.more-menu.open){z-index:2}
+  @media (max-width:1800px){
+    #poolBody .acts{display:grid;grid-template-columns:repeat(2,auto);justify-content:start}
+    #poolBody .acts button{width:100%;justify-content:center}
+  }
+  @media (max-width:1660px){
+    #tab-pool th,#poolBody td:not(.empty){padding-left:7px;padding-right:7px}
+  }
+  @media (max-width:1520px){
+    #tab-pool th,#poolBody td:not(.empty){padding-left:5px;padding-right:5px}
+    #tab-pool th:first-child,#poolBody td:first-child:not(.empty){padding-left:10px}
+    #poolBody td:first-child b,#poolBody div.proxy-summary.mono{max-width:206px}
+    #poolBody td:nth-child(3) .badge:lang(vi){max-width:134px}
+    #poolBody .act-btn svg{display:none}
+  }
+  @media (max-width:1340px){
+    #tab-pool th:last-child,#poolBody td:last-child:not(.empty){box-shadow:-1px 0 0 var(--line2)}
+  }
+
+  /* ---------- 顶栏：1200px 以上保持一行 ---------- */
+  #btnRepoTop{min-width:0;max-width:100%}
+  #repoTopTxt{overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:1700px){
+    .keybox.ok input{width:90px;flex-basis:90px}
+    .logo small{display:none}
+  }
+  @media (min-width:1200px){
+    .hwrap,.logo,.pills{flex-wrap:nowrap}
+    .logo{flex:0 1 auto;white-space:nowrap}
+    .logo .dot,.logo .pill,.pills>*{flex-shrink:0}
+    .pills{flex:0 0 auto}
+  }
+  @media (max-width:1440px){
+    .live{display:none}
+  }
+  @media (max-width:768px){
+    #repoHomeLink{margin-left:0!important}
+    #repoHomeLink b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .pills{gap:6px}
+    .pills .pill{font-size:11.5px;padding:4px 8px}
+  }
 </style>
 </head>
 <body>
@@ -946,10 +1020,37 @@
           </div>
           <div class="add-acc-actions">
             <button class="primary-lg" onclick="addAccount(false)">导入账号</button>
-            <button class="ghost" onclick="document.getElementById('newCookie').value='';">清空</button>
+            <button class="ghost" onclick="document.getElementById('newCookie').value='';document.getElementById('newProxies').value='';">清空</button>
+            <button type="button" class="secondary" onclick="openGuidedLogin()">用浏览器登录</button>
           </div>
         </div>
       </div>
+      <details class="proxy-auth acc-proxy">
+        <summary>导入时使用代理（可选）</summary>
+        <p class="hint">导入时按顺序循环分配，每个账号固定使用一个代理。</p>
+        <div class="add-acc-grid">
+          <div class="add-acc-cookie">
+            <label for="newProxies">代理列表（每行一个）</label>
+            <textarea id="newProxies" rows="3" autocomplete="off" spellcheck="false" placeholder="192.0.2.7:29999:user:password&#10;http://user:password@proxy.example:8080"></textarea>
+          </div>
+          <div>
+            <label for="accountImportProtocol">未指定协议时使用</label>
+            <select id="accountImportProtocol">
+              <option value="http">HTTP</option>
+              <option value="socks5h" selected>SOCKS5</option>
+            </select>
+            <p class="hint">粘贴 host:port:user:password 或 host:port 后选择 HTTP 或 SOCKS5；完整链接保留原协议。</p>
+          </div>
+        </div>
+        <div class="acc-proxy-all" role="group" aria-labelledby="accProxyAll">
+          <b id="accProxyAll">修改现有账号的代理</b>
+          <p class="hint">以下按钮会用上面的列表修改所有已启用账号，修改前会再次确认。</p>
+          <div class="add-acc-actions">
+            <button type="button" class="secondary" onclick="assignAccountProxies('assign')">分配给所有已启用账号</button>
+            <button type="button" class="ghost" onclick="assignAccountProxies('rotate')">所有已启用账号切换到下一个代理</button>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="card">
@@ -966,6 +1067,19 @@
         </div>
       </div>
       <div class="hint" data-i18n="keepalive-hint">系统已开启<b>后台每 15 分钟双层静默保活（48h VM 续租 + One-Tap 30d/90d 自动免密续签）</b>与<b>多账号公平轮转（LRU）</b>；「测试」会真实打开 muse.ai 验证会话。</div>
+      <div class="filter-bar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="accountSearch" placeholder="搜索账号、ID 或代理…" aria-label="搜索账号、ID 或代理…" oninput="renderAccountPage(true)">
+        </div>
+        <select id="accountFilter" class="filter-sel" onchange="renderAccountPage(true)" aria-label="按状态筛选">
+          <option value="all">状态：全部</option>
+          <option value="verified">已验证</option>
+          <option value="unchecked">未检测</option>
+          <option value="unavailable">不可用</option>
+          <option value="disabled">已禁用</option>
+        </select>
+      </div>
       <div class="tblwrap"><table>
         <thead><tr>
           <th>标签</th><th>账号 ID</th><th>状态</th><th>有效期</th><th>额度</th><th data-i18n="col-enabled">启用</th><th>Cookie</th>
@@ -973,6 +1087,13 @@
         </tr></thead>
         <tbody id="poolBody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
       </table></div>
+      <div class="pager-bar" id="accountPager" style="display:none">
+        <div class="pager-info" id="accountPageInfo" aria-live="polite"></div>
+        <div class="pager-btns">
+          <button type="button" class="pg-btn" id="accountPrev" onclick="changeAccountPage(-1)" aria-label="上一页">‹</button>
+          <button type="button" class="pg-btn" id="accountNext" onclick="changeAccountPage(1)" aria-label="下一页">›</button>
+        </div>
+      </div>
     </div>
   </section>
   <!-- ==================== 代理池 ==================== -->
@@ -4059,6 +4180,8 @@ function videoUsageLine(a){
   const nextStr = a.video_next_slot_at ? `\n最早一条将于 ${fmtTime(a.video_next_slot_at)} 滚出24h窗口` : '';
   return `<div class="mono" style="font-size:11px;margin-top:2px;${cls}" title="近24小时滚动视频完成数${nextStr}">24h视频: ${cnt}条</div>`;
 }
+// Muse 只给英文（"2B tokens left"），这里只取数量
+const extraLeft = q => String(q.extra_left).replace(/\s*tokens left$/i, '');
 function quotaBadge(a){
   const q = a.quota;
   const vline = videoUsageLine(a);
@@ -4069,14 +4192,14 @@ function quotaBadge(a){
   const cls = pct == null ? 'info' : pct < 50 ? 'ok' : pct < 80 ? 'warn' : 'bad';
   const plan = (q.plan || '').replace(/\s*plan\s*$/i, '') || '—';
   let title = `计划：${q.plan || '?'}`;
-  if (q.weekly_reset) title += `\n周限额重置：${q.weekly_reset}`;
+  if (q.weekly_reset) title += `\n周限额重置：${q.weekly_reset_at ? fmtTime(q.weekly_reset_at) : q.weekly_reset}`;
   if (pct != null) title += `\n周用量：已用 ${pct}%`;
-  if (q.extra_left) title += `\n额外代币：剩 ${q.extra_left}（已用 ${q.extra_used_pct ?? '?'}%）`;
+  if (q.extra_left) title += `\n额外代币：剩 ${extraLeft(q)}（已用 ${q.extra_used_pct ?? '?'}%）`;
   if (q.checked_at) title += `\n查询时间：${fmtTime(q.checked_at)}`;
   if (q.checked_at && Date.now()/1000 - q.checked_at > 3600) title += '\n额度数据已超过 1 小时，需重新查询';
   const main = pct != null ? `${plan} · 已用 ${pct}%` : plan;
   const age = q.checked_at ? `<div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px">查询 ${ago(q.checked_at)}</div>` : '';
-  const sub = (q.extra_left ? `<div class="mono" style="font-size:11px;color:var(--muted);margin-top:2px">+${esc(q.extra_left)}</div>` : '') + age;
+  const sub = (q.extra_left ? `<div class="mono" style="font-size:11px;color:var(--muted);margin-top:2px">额外剩 ${esc(extraLeft(q))} 代币</div>` : '') + age;
   return `<span class="badge ${cls}" title="${esc(title)}">${esc(main)}</span>${sub}${vline}`;
 }
 
@@ -4085,7 +4208,7 @@ async function queryQuota(aid, btn){
   try{
     const q = await api(`/admin/accounts/${aid}/quota`, {method:'POST'});
     if (q.found){
-      const extra = q.extra_left ? `，额外剩 ${q.extra_left}` : '';
+      const extra = q.extra_left ? `，额外剩 ${extraLeft(q)}` : '';
       toast(`额度：${q.plan || '?'}，周用量已用 ${q.weekly_used_pct ?? '?'}%${extra}`, 'ok');
     }else{
       toast('设置面板里没有读到额度数据（可能是页面结构变了）', 'warn');
@@ -4127,9 +4250,15 @@ function expiryBadge(a){
 
 /* ================= 账号池 ================= */
 let accounts = [];
+let accountPage = 0;
+let accountRequest = 0;
+const ACCOUNT_PAGE_SIZE = 25;
 
 function proxyStatus(account){
   if (!account.proxy) return '';
+  if (['disabled', 'quarantined'].includes(account.inventory_proxy_status)){
+    return '<div class="proxy-summary">' + esc('代理：' + proxyStateLabel(account.inventory_proxy_status)) + '</div>';
+  }
   const status = account.proxy_status;
   const label = !status?.checked_at ? '代理未测试'
     : status.proxy_reachable === true ? '代理已连通'
@@ -4138,15 +4267,23 @@ function proxyStatus(account){
   return '<div class="proxy-summary" title="' + esc(title) + '">' + esc(t(label)) + '</div>';
 }
 
+// 同一 host:port 常配不同用户名，显示末 6 位以便区分
+function proxyUser(account){
+  const user = account.proxy?.username;
+  return user ? `<div class="mono proxy-summary proxy-user" data-no-i18n title="${esc(user)}">${esc(user.length > 6 ? '…' + user.slice(-6) : user)}</div>` : '';
+}
+
 async function loadPool(){
+  const attempt = ++accountRequest;
+  const key = KEY;
   try{
     const d = await api('/admin/accounts');
+    if (attempt !== accountRequest || key !== KEY) return;
     accounts = d.accounts || [];
-    const st = d.stats || {};
-    $('sTotal').textContent = st.total ?? accounts.length;
-    $('sOk').textContent    = st.healthy ?? 0;
-    $('sBad').textContent   = st.error ?? 0;
-    $('sDis').textContent   = st.disabled ?? 0;
+    $('sTotal').textContent = accounts.length;
+    $('sOk').textContent    = accounts.filter(a => accountDisplayState(a) === 'verified').length;
+    $('sBad').textContent   = accounts.filter(a => accountDisplayState(a) === 'unavailable').length;
+    $('sDis').textContent   = accounts.filter(a => accountDisplayState(a) === 'disabled').length;
     $('poolCount').textContent = accounts.length;
     $('pAcc').className = 'pill ' + (accounts.length ? 'on' : 'off');
     $('pAcc').innerHTML = `<span class="led"></span>账号 <b>${accounts.length}</b>`;
@@ -4171,16 +4308,64 @@ async function loadPool(){
       bar.style.display = 'none';
     }
 
-    if (!accounts.length){
-      $('poolBody').innerHTML = '<tr><td colspan="10" class="empty">还没有账号。去「获取 Cookie」页签按三步导入一个</td></tr>';
+    renderManagementAccountOptions();
+    renderAccountPage();
+  }catch(e){
+    if (attempt !== accountRequest || key !== KEY) return;
+    $('poolBody').innerHTML = authOK === false
+      ? '<tr><td colspan="10" class="empty">🔑 请先在右上角填入 API Key 并点「保存」</td></tr>'
+      : '<tr><td colspan="10" class="empty">加载失败：' + esc(e.message) + '</td></tr>';
+  }
+}
+
+function accountDisplayState(a){
+  if (!a.enabled) return 'disabled';
+  if (!a.essential_ok || a.ok === false || (a.expires_at && a.expires_at <= Date.now() / 1000)
+      || ['disabled', 'quarantined'].includes(a.inventory_proxy_status)) return 'unavailable';
+  return a.ok === true ? 'verified' : 'unchecked';
+}
+
+function changeAccountPage(delta){ accountPage += delta; renderAccountPage(); }
+
+function clearAccountList(){
+  ++accountRequest;
+  accounts = [];
+  accountPage = 0;
+  for (const id of ['sTotal', 'sOk', 'sBad', 'sDis', 'poolCount']) $(id).textContent = '0';
+  $('pAcc').className = 'pill off';
+  $('pAcc').innerHTML = '<span class="led"></span>账号 <b>0</b>';
+  $('expWarn').style.display = 'none';
+  renderManagementAccountOptions();
+  renderAccountPage();
+}
+
+function renderAccountPage(reset = false){
+    if (reset) accountPage = 0;
+    const search = $('accountSearch').value.trim().toLowerCase();
+    const filter = $('accountFilter').value;
+    const rows = accounts.filter(a => (filter === 'all' || accountDisplayState(a) === filter)
+      && (!search || [a.label, a.id, a.proxy?.server, a.proxy?.username].some(v => String(v || '').toLowerCase().includes(search))));
+    const pages = Math.max(1, Math.ceil(rows.length / ACCOUNT_PAGE_SIZE));
+    accountPage = Math.max(0, Math.min(accountPage, pages - 1));
+    $('accountPager').style.display = pages > 1 ? '' : 'none';
+    $('accountPageInfo').textContent = `第 ${accountPage + 1} / ${pages} 页 · 共 ${rows.length} 个账号`;
+    $('accountPrev').disabled = accountPage === 0;
+    $('accountNext').disabled = accountPage >= pages - 1;
+    if (!rows.length){
+      $('poolBody').innerHTML = '<tr><td colspan="10" class="empty">' + (authOK === false ? '🔑 请先在右上角填入 API Key 并点「保存」'
+        : accounts.length ? '没有符合条件的账号' : '还没有账号。去「获取 Cookie」页签按三步导入一个') + '</td></tr>';
       return;
     }
-    $('poolBody').innerHTML = accounts.map(a => {
-      const ok = a.ok;
-      const badge = !a.enabled ? '<span class="badge mute">已禁用</span>'
-                  : ok === true  ? '<span class="badge ok">● 可用</span>'
-                  : ok === false ? '<span class="badge bad">● 异常</span>'
-                  : '<span class="badge warn">○ 未检测</span>';
+    $('poolBody').innerHTML = rows.slice(accountPage * ACCOUNT_PAGE_SIZE, (accountPage + 1) * ACCOUNT_PAGE_SIZE).map(a => {
+      const state = accountDisplayState(a);
+      const labels = {
+        disabled: ['mute', '已禁用'],
+        verified: ['ok', '● 已验证'],
+        unavailable: ['bad', '● 不可用'],
+        unchecked: ['warn', '○ 未检测']
+      };
+      const [color, caption] = labels[state];
+      const badge = '<span class="badge ' + color + '">' + esc(caption) + '</span>';
       const cool = (a.enabled && a.video_cooldown_left > 0)
                   ? ` <span class="badge warn" title="视频自动冷却至 ${fmtTime(a.video_cooldown_until)}（期间自动跳过该号发视频，图片/对话不受影响）\n原因：${esc(a.video_cooldown_reason || '')}">⏳ 冷却 ${fmtCooldownLeft(a.video_cooldown_left)}</span>`
                   : '';
@@ -4188,8 +4373,8 @@ async function loadPool(){
       const twin = a.same_account_as
                   ? ` <span class="badge bad" title="两行使用同一个 Muse 账号，不会增加额度。请在登录了正确账号的浏览器中重新导出 Cookie，再点「更新Cookie」">与 ${esc(a.same_account_as)} 是同一账号</span>` : '';
       return `<tr>
-        <td><b>${esc(a.label)}</b><div class="mono ellip proxy-summary" title="${esc(a.proxy?.server || '默认网络')}">${esc(a.proxy?.server || '默认网络')}</div>${proxyStatus(a)}</td>
-        <td class="mono">${esc(a.id)}</td>
+        <td><b data-no-i18n title="${esc(a.label)}">${esc(a.label)}</b><div class="mono ellip proxy-summary"${a.proxy?.server ? ' data-no-i18n' : ''} title="${esc(a.proxy?.server || '默认网络')}">${esc(a.proxy?.server || '默认网络')}</div>${proxyUser(a)}${proxyStatus(a)}</td>
+        <td class="mono" data-no-i18n>${esc(a.id)}</td>
         <td>${badge}${cool}${miss}${twin}</td>
         <td>${expiryBadge(a)}</td>
         <td>${quotaBadge(a)}</td>
@@ -4206,7 +4391,8 @@ async function loadPool(){
             <div class="more-menu" role="menu">
               <button type="button" role="menuitem" onclick="closeRowMenus();openProxy('${a.id}')">代理</button>
               <button type="button" role="menuitem" onclick="closeRowMenus();renameAcc('${a.id}','${esc(a.label)}')">改名</button>
-              <button type="button" role="menuitem" onclick="closeRowMenus();updateCookies('${a.id}')">更新Cookie</button>${a.video_cooldown_left > 0 ? `
+              <button type="button" role="menuitem" onclick="closeRowMenus();updateCookies('${a.id}')">更新Cookie</button>
+              <button type="button" role="menuitem" onclick="closeRowMenus();openGuidedLogin('${a.id}')">浏览器登录</button>${a.video_cooldown_left > 0 ? `
               <button type="button" role="menuitem" onclick="closeRowMenus();clearCooldown('${a.id}')">解除视频冷却</button>` : ''}
               <div class="menu-sep"></div>
               <button type="button" role="menuitem" class="danger-item" onclick="closeRowMenus();delAcc('${a.id}','${esc(a.label)}')">删除</button>
@@ -4215,11 +4401,6 @@ async function loadPool(){
         </div></td>
       </tr>`;
     }).join('');
-  }catch(e){
-    $('poolBody').innerHTML = authOK === false
-      ? '<tr><td colspan="10" class="empty">🔑 请先在右上角填入 API Key 并点「保存」</td></tr>'
-      : `<tr><td colspan="10" class="empty">加载失败：${esc(e.message)}</td></tr>`;
-  }
 }
 
 async function clearCooldown(aid){
@@ -4246,10 +4427,10 @@ function toggleRowMenu(ev, btn){
   const r = btn.getBoundingClientRect();
   const mw = menu.offsetWidth || 142;
   const mh = menu.offsetHeight || 160;
-  let left = r.right - mw;
-  if (left < 8) left = 8;
+  const left = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8));
   let top = r.bottom + 6;
-  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+  if (top + mh > window.innerHeight - 8) top = r.top - mh - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - mh - 8));
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
 }
@@ -4264,17 +4445,53 @@ async function addAccount(fromManual){
   const raw = ckEl.value.trim();
   if (!raw) return toast('请先粘贴 Cookie', 'warn');
   const lines = raw.split('\n').map(s => s.trim()).filter(Boolean);
-  const body = (lines.length > 1) ? {batch: raw} : {label: label, cookie_header: raw};
+  const batch = !raw.startsWith('{') && (lines.length > 1 || /^[^=|]+\|/.test(raw));
+  const body = batch ? {batch: raw} : {label: label, cookie_header: raw};
+  if (!fromManual) {
+    const proxies = accountImportProxies();
+    if (proxies.length) body.proxies = proxies;
+  }
   try{
     const r = await api('/admin/accounts', {method:'POST', body: JSON.stringify(body)});
     if (r.warning) toast(r.warning, 'warn');
     else toast(`成功导入 ${r.count} 个账号`, 'ok');
     ckEl.value = ''; labelEl.value = '';
+    if (!fromManual) $('newProxies').value = '';
     loadPool();
   }catch(e){
     // 请求失败后立即重新读取后端，避免页面继续显示旧的账号数量。
     await loadPool();
     toast('导入失败：' + e.message, 'bad');
+  }
+}
+
+function proxyImportServer(server, protocol) {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(server) ? server : protocol + '://' + server;
+}
+
+function accountImportProxies() {
+  const protocol = $('accountImportProtocol').value;
+  return $('newProxies').value.split(/\r?\n/).map(line => line.trim())
+    .filter(line => line && !line.startsWith('#')).map(server => ({server: proxyImportServer(server, protocol)}));
+}
+
+async function assignAccountProxies(mode) {
+  const proxies = accountImportProxies();
+  if (!proxies.length) return toast('请先输入代理列表', 'warn');
+  if (mode === 'rotate' && proxies.length < 2) return toast('切换代理至少需要两个代理', 'warn');
+  try {
+    const result = await api('/admin/accounts');
+    const accountIds = result.accounts.filter(account => account.enabled !== false).map(account => account.id);
+    if (!accountIds.length) return toast('没有已启用账号', 'warn');
+    if (!window.confirm(`确认修改 ${accountIds.length} 个已启用账号的代理？`)) return;
+    const reply = await api('/admin/accounts/proxies/assign', {
+      method: 'POST', body: JSON.stringify({account_ids: accountIds, proxies, mode})
+    });
+    toast(`已更新 ${reply.changed} 个账号的代理，请重新测试`, 'ok');
+  } catch (e) {
+    toast('代理分配失败：' + e.message, 'bad');
+  } finally {
+    await loadPool();
   }
 }
 
