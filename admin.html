@@ -632,6 +632,116 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   }
+
+  /* 表单控件统一外观：其他样式文件没有覆盖到的输入框、下拉箭头和勾选框 */
+  :where(input:not([type]),input[type=search],input[type=url],input[type=email]){
+    width:100%;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:9px;
+    padding:9px 12px;font-size:13px;outline:none;font-family:inherit
+  }
+  select{appearance:none;padding-right:34px;text-overflow:ellipsis;cursor:pointer}
+  select,.langsel,.langsel:hover{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2393a0b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 12px center
+  }
+  .filter-sel,.langsel{padding-right:32px}
+  select:disabled{opacity:.55;cursor:not-allowed}
+  .set-checks input,.assign-row input,.tile .check-tag input{
+    appearance:none;flex:0 0 auto;width:16px;height:16px;margin:0;border:1px solid var(--line2);border-radius:5px;
+    background:var(--bg2) center/12px no-repeat;cursor:pointer;transition:background-color .15s,border-color .15s
+  }
+  .set-checks input:hover,.assign-row input:hover,.tile .check-tag input:hover{border-color:var(--accent)}
+  .set-checks input:checked,.assign-row input:checked,.tile .check-tag input:checked{
+    background-color:var(--accent2);border-color:var(--accent);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.3 2.4 2.4 4.6-5'/%3E%3C/svg%3E")
+  }
+  .set-checks input:focus-visible,.assign-row input:focus-visible,.tile .check-tag input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:none}
+  .assign-row input:disabled{opacity:.45;cursor:default}
+
+  /* ---------- 代理池与本地对话框 ---------- */
+  #tab-proxies [hidden],.local-dialog [hidden]{display:none!important}
+  .dlg-error:not(:empty){color:var(--bad);font-size:13px;margin:12px 0 0;overflow-wrap:anywhere}
+  #inventoryView>.dlg-error:not(:empty){margin:0 0 12px}
+  .local-dialog .hint{margin:6px 0 0}
+  .local-dialog.wide{width:min(560px,calc(100% - 32px))}
+  .route{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+  .route-user{color:var(--text);background:var(--bg2);border:1px solid var(--line2);border-radius:6px;padding:0 6px;font-size:11px;cursor:help}
+
+  /* 列表 */
+  .inv-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:44px 16px 48px}
+  .inv-empty svg{width:38px;height:38px;color:var(--line2);margin-bottom:12px}
+  .inv-empty b{font-size:15px}
+  .inv-empty .hint{margin:4px 0 16px}
+  .inv-table .route{color:var(--text);flex-wrap:nowrap}
+  .inv-table .route,.inv-table td.mono{white-space:nowrap}
+  .inv-table .route>span:first-child{max-width:min(320px,60vw);overflow:hidden;text-overflow:ellipsis}
+  .inv-table .inv-name+.route{color:var(--muted)}
+  .inv-name{display:block;margin-bottom:2px;overflow-wrap:anywhere}
+  .inv-note{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45;max-width:230px}
+  .inv-note.bad{color:var(--bad)}
+  .inv-tags{display:flex;flex-wrap:wrap;gap:5px}
+  .inv-tag{
+    max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--text);
+    background:var(--bg2);border:1px solid var(--line2);border-radius:6px;padding:1px 8px
+  }
+  .inv-table td:last-child,.inv-table th:last-child{width:1%}
+  .inv-table [aria-disabled=true]{opacity:.45;cursor:progress}
+  .inv-table .more-menu button:disabled:hover{background:transparent;color:var(--bad)}
+
+  /* 分配账号 */
+  .dlg-proxy{
+    display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin:12px 0;padding:10px 12px;
+    background:var(--bg2);border:1px solid var(--line);border-radius:9px;font-size:13px
+  }
+  .local-dialog .search-box{max-width:none}
+  .assign-head{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding:0 12px 6px;font-size:12px;color:var(--muted)}
+  .assign-list{max-height:min(318px,42dvh);overflow-y:auto;border:1px solid var(--line);border-radius:9px;background:var(--bg2)}
+  .local-dialog .assign-row{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;font-size:13px;color:var(--text);cursor:pointer;border-bottom:1px solid var(--line)}
+  .assign-row:last-child{border-bottom:0}
+  .assign-row:hover{background:rgba(79,140,255,.065)}
+  .assign-row:has(input:disabled){cursor:default;color:var(--muted)}
+  .assign-row input{flex:0 0 auto;width:15px;height:15px;margin:0;accent-color:var(--accent);cursor:inherit}
+  .assign-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .assign-now{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400;text-align:right}
+  .assign-now .route{justify-content:flex-end}
+  #assignShared.warn{color:var(--warn)}
+  .dlg-count{flex:1 1 180px;align-self:center;font-size:12.5px;color:var(--muted)}
+
+  /* 浏览器登录 */
+  .login-steps{margin-top:12px}
+  .login-steps>li{padding:6px 0 8px 32px;line-height:1.6}
+  .login-steps>li::before{top:7px}
+  .login-steps>li>b,.login-steps>li>label{display:block;margin:0;font-size:13px;font-weight:600;color:var(--muted)}
+  .login-steps>li.now>b,.login-steps>li.now>label{color:var(--text)}
+  .login-steps>li.now::before{background:var(--accent2);border-color:var(--accent);color:#fff}
+  .login-steps>li.done::before{content:"✓";background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35);color:var(--ok)}
+  .login-steps select{margin-top:6px}
+  .login-steps #loginNew label{margin:10px 0 5px}
+  .login-steps li>.hint{margin:0}
+  .login-steps #loginRoute{margin-top:6px}
+  .login-state{display:flex;align-items:center;gap:12px;margin-top:14px;padding:11px 14px;background:var(--bg2);border:1px solid var(--line2);border-radius:9px;font-size:13px}
+  .login-state .led{flex:0 0 8px;height:8px;border-radius:50%;background:var(--bad)}
+  .login-state.ok{border-color:rgba(52,211,153,.35)}
+  .login-state.ok .led,.login-state.open .led{background:var(--ok)}
+  .login-state>div{min-width:0;flex:1;overflow-wrap:anywhere}
+  .login-state #loginStatus{color:var(--muted);font-size:12.5px}
+  #loginCancel{margin-right:auto}
+
+  @media (max-width:640px){
+    dialog.local-dialog{padding:18px}
+    .assign-row{flex-wrap:wrap}
+    .assign-now:has(.route){flex-basis:100%;margin-left:25px;text-align:left}
+    .assign-now .route{justify-content:flex-start}
+    .inv-table thead{display:none}
+    .inv-table tr{display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:12px;border-bottom:1px solid var(--line)}
+    .inv-table tr:last-child{border-bottom:0}
+    .inv-table td{padding:0;border:0;width:auto!important}
+    .inv-table td:nth-child(1),.inv-table td:nth-child(6),.inv-table td.empty{grid-column:1 / -1}
+    .inv-table td:nth-child(2){grid-area:2 / 1}
+    .inv-table td:nth-child(3){grid-area:2 / 2;text-align:right}
+    .inv-table td:nth-child(4){grid-area:3 / 1}
+    .inv-table td:nth-child(5){grid-area:3 / 2;text-align:right}
+    .inv-table td.none{display:none}
+  }
 </style>
 </head>
 <body>
@@ -674,6 +784,10 @@
       <button class="active" data-t="pool">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>账号池</span>
+      </button>
+      <button data-t="proxies">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>
+        <span>代理池</span>
       </button>
       <button data-t="cookie">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
@@ -859,6 +973,73 @@
         </tr></thead>
         <tbody id="poolBody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
       </table></div>
+    </div>
+  </section>
+  <!-- ==================== 代理池 ==================== -->
+  <section class="tab" id="tab-proxies">
+    <div class="page-head">
+      <div class="page-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></div>
+      <div>
+        <h1>代理池</h1>
+        <p class="page-sub">管理 HTTP、SOCKS5 代理、连通状态与账号绑定。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-bar">
+        <div class="card-bar-left">
+          <h3 style="margin:0">
+            <svg class="h-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            已保存代理 <span class="tag" id="inventoryCount">0</span>
+          </h3>
+        </div>
+        <div class="card-bar-right">
+          <button type="button" class="ghost" onclick="loadProxyInventory()">刷新</button>
+          <button type="button" onclick="openAddProxies()">添加代理</button>
+        </div>
+      </div>
+
+      <div id="inventoryEmpty" class="inv-empty" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>
+        <b>还没有代理</b>
+        <p class="hint">添加后会自动检测能否连通，通过后就可以分配给账号。</p>
+        <button type="button" onclick="openAddProxies()">添加代理</button>
+      </div>
+
+      <div id="inventoryView">
+        <div class="hint">定期检测仅确认网络连通性；账号会话状态独立检测。</div>
+        <div class="filter-bar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="inventorySearch" autocomplete="off" spellcheck="false" placeholder="搜索地址、用户名、账号…" aria-label="搜索代理" oninput="renderInventory(true)">
+          </div>
+          <select id="inventoryFilter" class="filter-sel" aria-label="按连通状态筛选" onchange="renderInventory(true)">
+            <option value="all">状态：全部</option>
+            <option value="healthy">连接正常</option>
+            <option value="quarantined">已隔离</option>
+            <option value="unchecked">未检测</option>
+            <option value="disabled">已禁用</option>
+          </select>
+          <button type="button" class="ghost mini" id="inventoryReset" onclick="resetInventoryFilters()" hidden>重置</button>
+        </div>
+        <div id="inventoryError" class="dlg-error" role="alert"></div>
+
+        <div class="tblwrap"><table class="inv-table">
+          <thead><tr>
+            <th>名称 / 地址</th><th>连通状态</th><th>延迟</th><th>使用账号</th><th>最后检测</th><th>操作</th>
+          </tr></thead>
+          <tbody id="inventoryBody"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+        </table></div>
+
+        <div class="pager-bar" id="inventoryPager" hidden>
+          <div class="pager-info" id="inventoryPageInfo"></div>
+          <div class="pager-ctrl"><div class="pager-btns">
+            <button type="button" class="pg-btn" id="inventoryPrev" onclick="goInventoryPage(inventoryPage - 1)" aria-label="上一页">‹</button>
+            <span class="pager-btns" id="inventoryPages"></span>
+            <button type="button" class="pg-btn" id="inventoryNext" onclick="goInventoryPage(inventoryPage + 1)" aria-label="下一页">›</button>
+          </div></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1626,6 +1807,98 @@ claude mcp add --transport http muse <span class="s">"BASE/mcp"</span> --header 
   </form>
 </dialog>
 
+<dialog id="inventoryAddDialog" class="proxy-dialog local-dialog" aria-labelledby="inventoryAddTitle">
+  <form id="inventoryAddForm">
+    <h2 id="inventoryAddTitle">添加代理</h2>
+    <label for="inventoryInput">每行一个代理地址</label>
+    <textarea id="inventoryInput" rows="6" autocomplete="off" spellcheck="false" placeholder="192.0.2.7:29999:user:password&#10;http://proxy.example:8080&#10;socks5h://user:password@proxy.example:1080"></textarea>
+    <label for="inventoryProtocol">未指定协议时使用</label>
+    <select id="inventoryProtocol">
+      <option value="http">HTTP</option>
+      <option value="socks5h" selected>SOCKS5</option>
+    </select>
+    <p class="hint">粘贴 host:port:user:password 或 host:port 后选择 HTTP 或 SOCKS5；完整链接保留原协议。</p>
+    <div id="inventoryAddError" class="dlg-error" role="alert"></div>
+    <div class="proxy-actions">
+      <button type="button" class="ghost" onclick="$('inventoryAddDialog').close()">取消</button>
+      <button type="submit" id="inventoryAdd">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="inventoryRenameDialog" class="proxy-dialog local-dialog" aria-labelledby="inventoryRenameTitle">
+  <form id="inventoryRenameForm">
+    <h2 id="inventoryRenameTitle">修改代理名称</h2>
+    <div class="dlg-proxy" id="inventoryRenameProxy"></div>
+    <label for="inventoryName">代理名称</label>
+    <input id="inventoryName" type="text" maxlength="128" autocomplete="off" aria-describedby="inventoryNameHelp">
+    <p class="hint" id="inventoryNameHelp">留空时只显示代理地址。</p>
+    <div id="inventoryRenameError" class="dlg-error" role="alert"></div>
+    <div class="proxy-actions">
+      <button type="button" class="ghost" onclick="$('inventoryRenameDialog').close()">取消</button>
+      <button type="submit" id="inventoryRenameSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="assignDialog" class="proxy-dialog local-dialog wide" aria-labelledby="assignTitle">
+  <form id="assignForm">
+    <h2 id="assignTitle">分配给账号</h2>
+    <div class="dlg-proxy" id="assignProxy"></div>
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="assignSearch" autocomplete="off" spellcheck="false" placeholder="搜索账号…" aria-label="搜索账号" oninput="renderAssignAccounts()">
+    </div>
+    <div class="assign-head" aria-hidden="true"><span>账号</span><span>当前代理</span></div>
+    <div class="assign-list" id="assignAccounts" role="group" aria-label="选择账号（可多选）"></div>
+    <p class="hint" id="assignShared">多个账号共用一个代理时，Muse 会看到它们来自同一个 IP。</p>
+    <div id="assignError" class="dlg-error" role="alert"></div>
+    <div class="proxy-actions">
+      <div class="dlg-count" role="status"><span id="assignCount"></span> <span id="assignReplace"></span></div>
+      <button type="button" class="ghost" onclick="$('assignDialog').close()">取消</button>
+      <button type="submit" id="assignSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="loginDialog" class="proxy-dialog local-dialog wide" aria-labelledby="loginTitle">
+  <h2 id="loginTitle">浏览器登录</h2>
+  <div id="loginSteps">
+    <p class="hint">在单独的浏览器窗口里自己登录 muse.ai，再把登录状态存入账号。</p>
+    <ol class="olsteps login-steps">
+      <li>
+        <label for="loginAccount">选择账号</label>
+        <div id="loginChoice">
+          <select id="loginAccount"></select>
+          <div id="loginNew">
+            <label for="loginLabel">新账号名称（可选）</label>
+            <input id="loginLabel" type="text" maxlength="200" autocomplete="off" placeholder="例如 muse-main">
+          </div>
+          <div class="hint" id="loginRoute"></div>
+        </div>
+      </li>
+      <li><b>打开浏览器</b><div class="hint">窗口会出现在运行本程序的电脑上。</div></li>
+      <li><b>在该窗口登录 muse.ai</b><div class="hint">登录完成后先不要关闭窗口，回到这里。</div></li>
+      <li><b>保存登录状态</b><div class="hint">登录状态存入账号后，窗口会自动关闭。</div></li>
+    </ol>
+  </div>
+  <div class="login-state" id="loginState" hidden>
+    <span class="led" aria-hidden="true"></span>
+    <div>
+      <b id="loginName" data-no-i18n></b>
+      <div id="loginStatus" role="status"></div>
+    </div>
+    <span class="mono" id="loginTimer" role="timer"></span>
+  </div>
+  <div id="loginError" class="dlg-error" role="alert"></div>
+  <div class="proxy-actions">
+    <button type="button" class="danger" id="loginCancel" onclick="cancelGuidedBrowser()">关闭窗口</button>
+    <button type="button" class="ghost" id="loginDismiss" onclick="$('loginDialog').close()">取消</button>
+    <button type="button" id="loginStart" onclick="startGuidedBrowser()">打开浏览器</button>
+    <button type="button" id="loginSave" onclick="saveGuidedBrowser()">我已登录，保存</button>
+    <button type="button" id="loginTest" onclick="testGuidedAccount()">检测账号</button>
+  </div>
+</dialog>
 
 <script>
 /* Vietnamese, plus strings that only exist in this fork. Kept out of i18n.js so upstream changes merge cleanly.
@@ -3668,6 +3941,7 @@ document.querySelectorAll('nav.tabs button').forEach(b => {
     $('tab-' + b.dataset.t).classList.add('active');
     if (b.dataset.t === 'tasks') loadTasks();
     if (b.dataset.t === 'media') loadMedia();
+    if (b.dataset.t === 'proxies') loadProxyInventory();
     if (b.dataset.t === 'cookie') $('cmdText').textContent = buildCmd($('inBase').value);
   };
 });
@@ -4181,6 +4455,539 @@ async function delAcc(id, label){
     toast('已删除', 'ok'); loadPool();
   }catch(e){ toast('删除失败：' + e.message, 'bad'); }
 }
+
+/* Proxy inventory and user-operated browser windows. */
+
+let inventory = [];
+let inventoryLoaded = false;
+let inventoryPage = 0;
+let inventoryRequest = 0;
+const INVENTORY_PAGE_SIZE = 25;
+const guidedSessions = new Map();
+
+function clearManagementData(){
+  ++inventoryRequest;
+  inventory = [];
+  inventoryLoaded = false;
+  inventoryPage = 0;
+  guidedSessions.clear();
+  guidedId = '';
+  rememberGuidedSessions();
+  document.querySelectorAll('dialog.local-dialog[open]').forEach(dialog => dialog.close());
+  setSource($('inventoryError'), '');
+  $('inventoryInput').value = '';
+  $('loginLabel').value = '';
+  clearAccountList();
+  renderInventory();
+  renderGuidedSessions();
+}
+
+/* pool.js calls this whenever the account list changes. */
+function renderManagementAccountOptions(){
+  if ($('tab-proxies').classList.contains('active')) renderInventory();
+  renderAssignAccounts();
+  renderGuidedAccounts();
+}
+
+/* ================= 共用 ================= */
+function managementError(message){
+  const limit = /^List should have at most (\d+) items/.exec(message);
+  if (limit) return `一次最多添加 ${limit[1]} 个代理`;
+  return /^Value error, /.test(message) ? '代理地址、用户名或密码格式有误，请逐行检查' : serverText(message);
+}
+
+/* Rewriting text the page has already translated would make it flicker and be read out again. */
+function setSource(element, value, property = 'textContent'){
+  if (element.sourceText === value) return false;
+  element.sourceText = value;
+  element[property] = value;
+  return true;
+}
+
+/* Sellers reuse one host:port for many usernames, so the end of the username tells proxies apart. */
+function routeHtml(proxy){
+  const user = proxy.username || '';
+  return '<span class="route mono" data-no-i18n><span title="' + esc(proxy.server) + '">' + esc(proxy.server) + '</span>'
+    + (user ? '<span class="route-user" title="' + esc(user) + '">' + esc(user.length > 6 ? '…' + user.slice(-6) : user) + '</span>' : '') + '</span>';
+}
+const routeKey = proxy => proxy ? proxy.server + '\n' + (proxy.username || '') : '';
+function usesProxy(account, item){
+  // The server compares passwords too: a proxy it counts as unused only shares the address and username.
+  return item.account_count !== 0 && routeKey(account.proxy) === routeKey(item.proxy);
+}
+function matchesTerm(term, values){
+  return !term || values.some(value => String(value || '').toLowerCase().includes(term));
+}
+
+/* ================= 代理列表 ================= */
+function proxyStateLabel(status){
+  const labels = {
+    unchecked: '未检测',
+    healthy: '连接正常',
+    quarantined: '已隔离',
+    disabled: '已禁用'
+  };
+  return labels[status] || status;
+}
+
+function assignBlocker(item){
+  if (!item.enabled) return '代理已禁用，启用并检测通过后才能分配';
+  if (item.status === 'healthy') return '';
+  return item.status === 'quarantined' ? '代理无法连通，检测通过后才能分配' : '请先检测代理，通过后才能分配';
+}
+
+function nextCheckText(timestamp){
+  const minutes = Math.ceil((timestamp - Date.now() / 1000) / 60);
+  if (minutes <= 1) return '即将自动检测';
+  return minutes < 60 ? `${minutes} 分钟后自动检测` : `${Math.round(minutes / 60)} 小时后自动检测`;
+}
+
+function inventoryRowHtml(item, users){
+  const color = {healthy: 'ok', quarantined: 'bad', unchecked: 'warn'}[item.status] || 'mute';
+  const badge = item.testing ? '<span class="badge info">检测中…</span>'
+    : '<span class="badge ' + color + '">' + esc(proxyStateLabel(item.status)) + '</span>';
+  const waiting = !item.testing && ['quarantined', 'unchecked'].includes(item.status);
+  const reason = waiting && item.error ? '<div class="inv-note bad">' + esc(managementError(item.error)) + '</div>' : '';
+  const next = waiting ? '<div class="inv-note" data-next="' + Number(item.next_check_at || 0) + '"></div>' : '';
+  const tags = users.slice(0, 2).map(a => '<span class="inv-tag" title="' + esc(a.label) + '">' + esc(a.label) + '</span>').join('')
+    + (users.length > 2 ? '<span class="inv-tag" title="' + esc(users.slice(2).map(a => a.label).join('\n')) + '">+' + (users.length - 2) + '</span>' : '');
+  const off = text => text ? ' disabled title="' + text + '"' : '';
+  const noTest = item.enabled ? '' : '代理已禁用，启用后才能检测';
+  const inUse = users.length || Number(item.account_count) || 0;
+  const noDelete = inUse ? '仍有账号使用此代理，无法删除' : '';
+  const checked = Number(item.checked_at) || 0;
+  const latency = item.status === 'healthy' && item.latency_ms != null ? Number(item.latency_ms) + ' ms' : '';
+  return `
+    <td>${item.name ? `<b class="inv-name" data-no-i18n>${esc(item.name)}</b>` : ''}${routeHtml(item.proxy)}</td>
+    <td>${badge}${reason}${next}</td>
+    <td class="mono${latency ? '' : ' none'}">${latency || '—'}</td>
+    <td class="${tags ? '' : inUse ? 'mono' : 'mono none'}">${tags ? `<div class="inv-tags" data-no-i18n>${tags}</div>` : inUse || '—'}</td>
+    <td class="mono${checked ? '' : ' none'}" data-ago="${checked}"${checked ? ` title="${fmtTime(checked)}"` : ''}></td>
+    <td><div class="acts">
+      <button type="button" class="ghost mini act-btn" data-act="test"${item.testing ? ' aria-disabled="true"' : ''}${off(noTest)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>检测</span></button>
+      <button type="button" class="ghost mini act-btn" data-act="assign"${off(assignBlocker(item))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>分配</span></button>
+      <div class="more-wrap">
+        <button type="button" class="ghost mini more-trigger" data-act="menu" aria-label="更多操作" aria-expanded="false" onclick="toggleRowMenu(event, this)">···</button>
+        <div class="more-menu" role="menu">
+          <button type="button" role="menuitem" data-act="rename">改名</button>
+          <button type="button" role="menuitem" data-act="toggle">${item.enabled ? '禁用' : '启用'}</button>
+          <div class="menu-sep"></div>
+          <button type="button" role="menuitem" class="danger-item" data-act="remove"${off(noDelete)}>删除</button>
+        </div>
+      </div>
+    </div></td>`;
+}
+
+/* Replaces only the rows that changed, so refreshing keeps open menus, focus and scroll position. */
+function syncInventoryRows(items, usersOf){
+  const body = $('inventoryBody');
+  const focused = body.contains(document.activeElement) ? document.activeElement : null;
+  const focus = focused && {id: focused.closest('tr').dataset.id, act: focused.dataset.act};
+  const current = new Map(Array.from(body.rows, row => [row.dataset.id, row]));
+  items.forEach((item, index) => {
+    const html = inventoryRowHtml(item, usersOf(item));
+    let row = current.get(item.id);
+    if (!row || (row.sourceText !== html && !row.querySelector('.more-menu.open'))){
+      row = document.createElement('tr');
+      row.dataset.id = item.id;
+      setSource(row, html, 'innerHTML');
+    }
+    if (!body.rows[index]) body.append(row);
+    else if (body.rows[index] !== row) body.rows[index].replaceWith(row);
+    row.querySelectorAll('[data-ago]').forEach(cell => setSource(cell, Number(cell.dataset.ago) ? ago(Number(cell.dataset.ago)) : '—'));
+    row.querySelectorAll('[data-next]').forEach(cell => setSource(cell, nextCheckText(Number(cell.dataset.next))));
+  });
+  while (body.rows.length > items.length) body.rows[items.length].remove();
+  if (focus?.act && document.activeElement !== focused) focusInventoryRow(focus.id, focus.act);
+}
+
+function focusInventoryRow(id, act = 'menu'){
+  const row = Array.from($('inventoryBody').rows).find(tr => tr.dataset.id === id);
+  row?.querySelector('[data-act="' + act + '"]')?.focus({preventScroll: true});
+}
+
+function renderInventory(reset = false){
+  if (reset) inventoryPage = 0;
+  const term = $('inventorySearch').value.toLowerCase().trim();
+  const state = $('inventoryFilter').value;
+  const byRoute = new Map();
+  for (const account of accounts.filter(a => a.proxy)){
+    const key = routeKey(account.proxy);
+    byRoute.set(key, [...(byRoute.get(key) || []), account]);
+  }
+  const usersOf = item => (byRoute.get(routeKey(item.proxy)) || []).filter(account => usesProxy(account, item));
+  const rows = inventory.filter(item => (state === 'all' || item.status === state)
+    && matchesTerm(term, [item.name, item.proxy.server, item.proxy.username, ...(term ? usersOf(item).map(a => a.label) : [])]));
+  const pages = Math.max(1, Math.ceil(rows.length / INVENTORY_PAGE_SIZE));
+  inventoryPage = Math.max(0, Math.min(inventoryPage, pages - 1));
+
+  const empty = inventoryLoaded && !inventory.length;
+  const filtered = Boolean(term) || state !== 'all';
+  $('inventoryEmpty').hidden = !empty;
+  $('inventoryView').hidden = empty;
+  $('inventoryReset').hidden = !filtered;
+  $('inventoryCount').textContent = filtered ? rows.length + ' / ' + inventory.length : inventory.length;
+  if (rows.length) syncInventoryRows(rows.slice(inventoryPage * INVENTORY_PAGE_SIZE, (inventoryPage + 1) * INVENTORY_PAGE_SIZE), usersOf);
+  else {
+    const message = inventoryLoaded ? '没有符合条件的代理' : $('inventoryError').textContent ? '—' : '加载中…';
+    $('inventoryBody').innerHTML = '<tr><td colspan="6" class="empty">' + message + '</td></tr>';
+  }
+
+  $('inventoryPager').hidden = pages < 2;
+  $('inventoryPrev').disabled = inventoryPage === 0;
+  $('inventoryNext').disabled = inventoryPage >= pages - 1;
+  setSource($('inventoryPageInfo'), `第 ${inventoryPage + 1} / ${pages} 页，共 ${rows.length} 个代理`);
+  const first = Math.max(0, Math.min(inventoryPage - 2, pages - 5));
+  setSource($('inventoryPages'), Array.from({length: Math.min(5, pages)}, (_, i) => first + i).map(page =>
+    `<button type="button" class="pg-btn${page === inventoryPage ? ' active' : ''}"${page === inventoryPage ? ' aria-current="page"' : ''} onclick="goInventoryPage(${page})">${page + 1}</button>`).join(''), 'innerHTML');
+}
+
+function goInventoryPage(page){
+  const fromNumber = $('inventoryPages').contains(document.activeElement);
+  inventoryPage = page;
+  renderInventory();
+  if (fromNumber) $('inventoryPages').querySelector('.active')?.focus();
+}
+
+function resetInventoryFilters(){
+  $('inventorySearch').value = '';
+  $('inventoryFilter').value = 'all';
+  renderInventory(true);
+  $('inventorySearch').focus();
+}
+
+async function loadProxyInventory(){
+  const attempt = ++inventoryRequest;
+  const key = KEY;
+  try {
+    const result = await api('/admin/proxies');
+    if (attempt !== inventoryRequest || key !== KEY) return;
+    inventory = Array.isArray(result.proxies) ? result.proxies : [];
+    inventoryLoaded = true;
+    setSource($('inventoryError'), '');
+  } catch (error){
+    if (attempt !== inventoryRequest || key !== KEY) return;
+    setSource($('inventoryError'), '加载失败：' + managementError(error.message));
+  }
+  renderInventory();
+}
+
+setInterval(() => {
+  if ($('tab-proxies').classList.contains('active') && authOK) loadProxyInventory();
+}, 15000);
+
+/* ================= 代理操作 ================= */
+const proxyPath = (id, action = '') => '/admin/proxies/' + encodeURIComponent(id) + action;
+
+/* Runs one change and reloads the list; reports failure where the user is looking. */
+async function changeProxy(path, options, done, errorBox){
+  const key = KEY;
+  if (errorBox) setSource(errorBox, '');
+  try {
+    const result = await api(path, options);
+    if (key !== KEY) return;
+    done?.(result);
+    return result;
+  } catch (error){
+    if (key !== KEY) return;
+    if (errorBox) setSource(errorBox, managementError(error.message));
+    else toast(managementError(error.message), 'bad');
+  } finally {
+    if (key === KEY) await Promise.all([loadProxyInventory(), loadPool()]);
+  }
+}
+
+const INVENTORY_ACTIONS = {
+  test(item){
+    if (item.testing) return;
+    item.testing = true;
+    renderInventory();
+    return changeProxy(proxyPath(item.id, '/test'), {method: 'POST'});
+  },
+  assign: item => openAssignProxy(item),
+  rename: item => openRenameProxy(item),
+  toggle(item){
+    if (item.enabled && item.account_count
+      && !confirm(`有 ${item.account_count} 个账号正在使用此代理，禁用后这些账号将暂停使用。确定禁用吗？`)) return;
+    return changeProxy(proxyPath(item.id), {method: 'PATCH', body: JSON.stringify({enabled: !item.enabled})},
+      () => toast(item.enabled ? '已禁用' : '已启用', 'ok'));
+  },
+  remove(item){
+    if (!confirm(`确定删除代理「${item.name || item.proxy.server}」？`)) return;
+    return changeProxy(proxyPath(item.id), {method: 'DELETE'}, () => toast('已删除', 'ok'));
+  }
+};
+$('inventoryBody').addEventListener('click', event => {
+  const button = event.target.closest('button[data-act]');
+  const item = button && inventory.find(proxy => proxy.id === button.closest('tr').dataset.id);
+  if (!item || !INVENTORY_ACTIONS[button.dataset.act]) return;
+  if (button.closest('.more-menu')){
+    closeRowMenus();
+    focusInventoryRow(item.id); // The menu item is hidden now; dialogs return focus to the menu button.
+  }
+  INVENTORY_ACTIONS[button.dataset.act](item);
+});
+
+function openAddProxies(){
+  setSource($('inventoryAddError'), '');
+  $('inventoryAddDialog').showModal();
+  $('inventoryInput').focus();
+}
+async function addInventoryProxies(){
+  const protocol = $('inventoryProtocol').value;
+  const proxies = $('inventoryInput').value.split(/\r?\n/).map(line => line.trim())
+    .filter(line => line && !line.startsWith('#')).map(server => ({server: proxyImportServer(server, protocol)}));
+  if (!proxies.length) return setSource($('inventoryAddError'), '请输入代理');
+  const known = new Set(inventory.map(item => item.id));
+  $('inventoryAdd').disabled = true;
+  await changeProxy('/admin/proxies', {method: 'POST', body: JSON.stringify({proxies})}, result => {
+    $('inventoryAddDialog').close();
+    $('inventoryInput').value = '';
+    const saved = result.proxies || [];
+    const added = saved.filter(item => !known.has(item.id)).length;
+    if (saved.length && !added) toast('这些代理都已在列表中', 'warn');
+    else toast(added ? `已添加 ${added} 个代理，稍后自动检测` : '代理已保存', 'ok');
+  }, $('inventoryAddError'));
+  $('inventoryAdd').disabled = false;
+}
+$('inventoryAddForm').addEventListener('submit', event => { event.preventDefault(); addInventoryProxies(); });
+$('inventoryAddDialog').addEventListener('close', () => $('inventoryAddForm').reset());
+
+let renameProxy = null;
+function openRenameProxy(item){
+  renameProxy = item;
+  $('inventoryRenameProxy').innerHTML = routeHtml(item.proxy);
+  $('inventoryName').value = item.name || '';
+  setSource($('inventoryRenameError'), '');
+  $('inventoryRenameDialog').showModal();
+  $('inventoryName').select();
+}
+$('inventoryRenameForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('inventoryRenameSave').disabled = true;
+  await changeProxy(proxyPath(renameProxy.id), {method: 'PATCH', body: JSON.stringify({name: $('inventoryName').value.trim()})},
+    () => $('inventoryRenameDialog').close(), $('inventoryRenameError'));
+  $('inventoryRenameSave').disabled = false;
+});
+
+let assignProxy = null;
+const assignSelected = new Set();
+function openAssignProxy(item){
+  if (assignBlocker(item)) return;
+  assignProxy = item;
+  assignSelected.clear();
+  $('assignSearch').value = '';
+  $('assignProxy').innerHTML = (item.name ? '<b data-no-i18n>' + esc(item.name) + '</b>' : '') + routeHtml(item.proxy);
+  setSource($('assignError'), '');
+  $('assignDialog').showModal();
+  renderAssignAccounts();
+  $('assignSearch').focus();
+}
+function renderAssignAccounts(){
+  if (!$('assignDialog').open) return;
+  const box = $('assignAccounts');
+  const term = $('assignSearch').value.toLowerCase().trim();
+  const using = account => usesProxy(account, assignProxy);
+  const rows = accounts.filter(a => matchesTerm(term, [a.label, a.id, a.proxy?.server, a.proxy?.username]));
+  const html = rows.map(a => `<label class="assign-row">
+      <input type="checkbox" value="${esc(a.id)}"${using(a) ? ' disabled' : ''}>
+      <span class="assign-name" title="${esc(a.id)}" data-no-i18n>${esc(a.label)}</span>
+      ${a.enabled ? '' : '<span class="badge mute">已禁用</span>'}
+      <span class="assign-now">${using(a) ? '<span class="badge ok">已使用此代理</span>' : a.proxy ? routeHtml(a.proxy) : '默认网络'}</span>
+    </label>`).join('') || '<div class="empty">没有符合条件的账号</div>';
+  const scroll = box.scrollTop;
+  const focused = box.contains(document.activeElement) ? document.activeElement.value : '';
+  if (setSource(box, html, 'innerHTML')) box.scrollTop = scroll;
+  for (const input of box.querySelectorAll('input')){
+    input.checked = input.disabled || assignSelected.has(input.value);
+    if (focused && input.value === focused) input.focus({preventScroll: true});
+  }
+  const selected = accounts.filter(a => assignSelected.has(a.id));
+  const replaced = selected.filter(a => a.proxy).length;
+  setSource($('assignCount'), `已选择 ${selected.length} 个账号`);
+  setSource($('assignReplace'), replaced ? `其中 ${replaced} 个会更换现有代理` : '');
+  $('assignShared').classList.toggle('warn', selected.length + accounts.filter(using).length > 1);
+  $('assignSave').disabled = !selected.length;
+}
+$('assignAccounts').addEventListener('change', event => {
+  assignSelected[event.target.checked ? 'add' : 'delete'](event.target.value);
+  renderAssignAccounts();
+});
+async function bindInventoryProxy(){
+  const account_ids = accounts.map(a => a.id).filter(id => assignSelected.has(id));
+  if (!account_ids.length) return;
+  $('assignSave').disabled = true;
+  await changeProxy(proxyPath(assignProxy.id, '/assign'), {method: 'POST', body: JSON.stringify({account_ids})}, () => {
+    $('assignDialog').close();
+    toast(`已把代理分配给 ${account_ids.length} 个账号，请重新检测这些账号`, 'ok');
+  }, $('assignError'));
+  renderAssignAccounts();
+}
+$('assignForm').addEventListener('submit', event => { event.preventDefault(); bindInventoryProxy(); });
+for (const id of ['assignDialog', 'inventoryRenameDialog']) $(id).addEventListener('close', () => {
+  // The row may have been redrawn while the dialog was open.
+  if (document.activeElement === document.body) focusInventoryRow((id === 'assignDialog' ? assignProxy : renameProxy)?.id, id === 'assignDialog' ? 'assign' : 'menu');
+});
+
+/* ================= 浏览器登录 ================= */
+let guidedId = '';     // window shown in the dialog
+let guidedBusy = '';   // request in progress: start, save or cancel
+const GUIDED_STORE = 'muse2api_guided';
+const guidedIsOpen = session => ['browser_open', 'cleanup_pending'].includes(session?.status);
+
+/* Reloading the page (or switching language) must not lose a window that is still open. */
+function rememberGuidedSessions(){
+  sessionStorage.setItem(GUIDED_STORE, JSON.stringify([...guidedSessions.values()].filter(guidedIsOpen)));
+}
+try {
+  for (const session of JSON.parse(sessionStorage.getItem(GUIDED_STORE)) || []) guidedSessions.set(session.session_id, session);
+} catch (e) { /* Nothing usable was stored. */ }
+
+function openGuidedLogin(accountId){
+  const id = typeof accountId === 'string' ? accountId : '';
+  for (const [key, session] of guidedSessions) if (!guidedIsOpen(session)) guidedSessions.delete(key);
+  const windows = [...guidedSessions.values()].reverse();
+  guidedId = (id ? windows.find(session => session.account_id === id) : windows[0])?.session_id || '';
+  $('loginLabel').value = '';
+  setSource($('loginError'), '');
+  renderGuidedAccounts(id);
+  renderGuidedSessions();
+  if (!$('loginDialog').open) $('loginDialog').showModal();
+  $(guidedId ? 'loginSave' : 'loginAccount').focus();
+}
+
+function renderGuidedAccounts(chosen = $('loginAccount').value){
+  const select = $('loginAccount');
+  setSource(select, '<option value="">新账号</option>' + accounts.map(account =>
+    '<option value="' + esc(account.id) + '" data-no-i18n>' + esc(account.label) + '</option>').join(''), 'innerHTML');
+  const account = accounts.find(a => a.id === chosen);
+  if (select.value !== (account?.id || '')) select.value = account?.id || '';
+  $('loginNew').hidden = Boolean(select.value);
+  setSource($('loginRoute'), account?.proxy ? '<span>使用该账号的代理：</span> ' + routeHtml(account.proxy) : '使用默认网络，不经过代理。', 'innerHTML');
+}
+$('loginAccount').addEventListener('change', () => {
+  const windowOfAccount = [...guidedSessions.values()].find(session => guidedIsOpen(session) && (session.account_id || '') === $('loginAccount').value);
+  guidedId = windowOfAccount?.session_id || '';
+  setSource($('loginError'), '');
+  renderGuidedAccounts();
+  renderGuidedSessions();
+});
+
+function guidedStateLabel(status){
+  const labels = {
+    browser_open: '浏览器已打开，等待手动登录',
+    saved: '登录状态已保存，建议现在检测一次账号',
+    expired: '等待超时，窗口已关闭，登录状态没有保存',
+    closed: '窗口已关闭，登录状态没有保存',
+    cancelled: '窗口已关闭，登录状态没有保存',
+    cleanup_pending: '正在关闭窗口…',
+    failed: '窗口没有正常打开，请重试'
+  };
+  return labels[status] || status;
+}
+
+function renderGuidedSessions(){
+  const session = guidedSessions.get(guidedId);
+  const open = guidedIsOpen(session);
+  const saved = session?.status === 'saved';
+  $('loginSteps').hidden = saved;
+  $('loginSteps').querySelectorAll('li').forEach((step, index) => {
+    step.classList.toggle('done', open && index < 2);
+    step.classList.toggle('now', open ? index > 1 : index < 2);
+  });
+  $('loginChoice').hidden = open;
+  $('loginAccount').disabled = $('loginLabel').disabled = Boolean(guidedBusy);
+
+  $('loginState').hidden = !session;
+  $('loginState').className = 'login-state ' + (saved ? 'ok' : open ? 'open' : 'bad');
+  if (session) {
+    $('loginName').textContent = session.label || '';
+    setSource($('loginStatus'), guidedBusy === 'save' ? '正在读取登录状态…' : guidedStateLabel(session.status));
+  }
+  renderGuidedTimer();
+
+  $('loginStart').hidden = open || saved;
+  $('loginSave').hidden = $('loginCancel').hidden = !open;
+  $('loginTest').hidden = !saved;
+  $('loginStart').disabled = $('loginCancel').disabled = Boolean(guidedBusy);
+  $('loginSave').disabled = Boolean(guidedBusy) || session?.status !== 'browser_open';
+  setSource($('loginStart'), guidedBusy === 'start' ? '正在打开…' : '打开浏览器');
+  setSource($('loginDismiss'), saved ? '完成' : open ? '稍后再保存' : '取消');
+}
+function renderGuidedTimer(){
+  const session = guidedSessions.get(guidedId);
+  const left = Math.max(0, Math.floor((session?.expires_at || 0) - Date.now() / 1000));
+  setSource($('loginTimer'), session?.status === 'browser_open' && session.expires_at
+    ? `剩余 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '');
+}
+
+async function guidedRequest(action, body){
+  if (guidedBusy) return;
+  const key = KEY;
+  const id = guidedId;
+  guidedBusy = action;
+  setSource($('loginError'), '');
+  renderGuidedSessions();
+  try {
+    const result = await api('/admin/guided-login/' + action + (body ? '' : '/' + encodeURIComponent(id)),
+      {method: 'POST', ...(body && {body: JSON.stringify(body)})});
+    if (key !== KEY || authOK === false) return;
+    const session = action === 'save' ? {...result.session, session_id: id, status: 'saved', account_id: result.account_id, label: result.label} : result;
+    guidedSessions.set(session.session_id, session);
+    guidedId = session.session_id;
+    rememberGuidedSessions();
+    return result;
+  } catch (error){
+    if (key !== KEY) return;
+    if ($('loginDialog').open) setSource($('loginError'), managementError(error.message));
+    else toast(managementError(error.message), 'bad');
+  } finally {
+    guidedBusy = '';
+    renderGuidedSessions();
+  }
+}
+
+async function startGuidedBrowser(){
+  const account_id = $('loginAccount').value || null;
+  await guidedRequest('start', {account_id, label: account_id ? '' : $('loginLabel').value.trim()});
+}
+async function cancelGuidedBrowser(){ await guidedRequest('cancel'); }
+async function saveGuidedBrowser(){
+  const result = await guidedRequest('save');
+  if (!result) return pollGuidedSessions(); // The window may have been closed in the meantime.
+  toast(result.created ? '已添加新账号' : '已更新账号的登录状态', 'ok');
+  await loadPool();
+}
+function testGuidedAccount(){
+  const id = guidedSessions.get(guidedId)?.account_id;
+  $('loginDialog').close();
+  if (id) testAcc(id);
+}
+
+let guidedPolling = false;
+async function pollGuidedSessions(){
+  const active = [...guidedSessions.values()].filter(guidedIsOpen);
+  if (guidedPolling || !authOK || !active.length) return;
+  guidedPolling = true;
+  try {
+    await Promise.all(active.map(async session => {
+      let result;
+      try { result = await api('/admin/guided-login/status/' + encodeURIComponent(session.session_id)); }
+      catch (error){
+        if (error.message !== 'Browser session not found.') return;
+        result = {...session, status: 'closed'};
+      }
+      if (guidedSessions.get(session.session_id) === session) guidedSessions.set(session.session_id, result);
+    }));
+    rememberGuidedSessions();
+    renderGuidedSessions();
+  } finally { guidedPolling = false; }
+}
+setInterval(pollGuidedSessions, 3000);
+setInterval(() => { if ($('loginDialog').open) renderGuidedTimer(); }, 1000);
+
+renderManagementAccountOptions();
+renderGuidedSessions();
 
 /* ================= 任务记录 ================= */
 let allTasks = [];
@@ -4910,6 +5717,7 @@ async function loadStatus(){
 
 function refreshAll(){
   loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false);
+  if ($('tab-proxies').classList.contains('active')) loadProxyInventory();
 }
 
 refreshAll();

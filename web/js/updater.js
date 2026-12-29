@@ -162,6 +162,7 @@ async function loadStatus(){
 
 function refreshAll(){
   loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false);
+  if ($('tab-proxies').classList.contains('active')) loadProxyInventory();
 }
 
 refreshAll();

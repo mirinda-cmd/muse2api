@@ -1,0 +1,92 @@
+<dialog id="inventoryAddDialog" class="proxy-dialog local-dialog" aria-labelledby="inventoryAddTitle">
+  <form id="inventoryAddForm">
+    <h2 id="inventoryAddTitle">添加代理</h2>
+    <label for="inventoryInput">每行一个代理地址</label>
+    <textarea id="inventoryInput" rows="6" autocomplete="off" spellcheck="false" placeholder="192.0.2.7:29999:user:password&#10;http://proxy.example:8080&#10;socks5h://user:password@proxy.example:1080"></textarea>
+    <label for="inventoryProtocol">未指定协议时使用</label>
+    <select id="inventoryProtocol">
+      <option value="http">HTTP</option>
+      <option value="socks5h" selected>SOCKS5</option>
+    </select>
+    <p class="hint">粘贴 host:port:user:password 或 host:port 后选择 HTTP 或 SOCKS5；完整链接保留原协议。</p>
+    <div id="inventoryAddError" class="dlg-error" role="alert"></div>
+    <div class="proxy-actions">
+      <button type="button" class="ghost" onclick="$('inventoryAddDialog').close()">取消</button>
+      <button type="submit" id="inventoryAdd">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="inventoryRenameDialog" class="proxy-dialog local-dialog" aria-labelledby="inventoryRenameTitle">
+  <form id="inventoryRenameForm">
+    <h2 id="inventoryRenameTitle">修改代理名称</h2>
+    <div class="dlg-proxy" id="inventoryRenameProxy"></div>
+    <label for="inventoryName">代理名称</label>
+    <input id="inventoryName" type="text" maxlength="128" autocomplete="off" aria-describedby="inventoryNameHelp">
+    <p class="hint" id="inventoryNameHelp">留空时只显示代理地址。</p>
+    <div id="inventoryRenameError" class="dlg-error" role="alert"></div>
+    <div class="proxy-actions">
+      <button type="button" class="ghost" onclick="$('inventoryRenameDialog').close()">取消</button>
+      <button type="submit" id="inventoryRenameSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="assignDialog" class="proxy-dialog local-dialog wide" aria-labelledby="assignTitle">
+  <form id="assignForm">
+    <h2 id="assignTitle">分配给账号</h2>
+    <div class="dlg-proxy" id="assignProxy"></div>
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="assignSearch" autocomplete="off" spellcheck="false" placeholder="搜索账号…" aria-label="搜索账号" oninput="renderAssignAccounts()">
+    </div>
+    <div class="assign-head" aria-hidden="true"><span>账号</span><span>当前代理</span></div>
+    <div class="assign-list" id="assignAccounts" role="group" aria-label="选择账号（可多选）"></div>
+    <p class="hint" id="assignShared">多个账号共用一个代理时，Muse 会看到它们来自同一个 IP。</p>
+    <div id="assignError" class="dlg-error" role="alert"></div>
+    <div class="proxy-actions">
+      <div class="dlg-count" role="status"><span id="assignCount"></span> <span id="assignReplace"></span></div>
+      <button type="button" class="ghost" onclick="$('assignDialog').close()">取消</button>
+      <button type="submit" id="assignSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="loginDialog" class="proxy-dialog local-dialog wide" aria-labelledby="loginTitle">
+  <h2 id="loginTitle">浏览器登录</h2>
+  <div id="loginSteps">
+    <p class="hint">在单独的浏览器窗口里自己登录 muse.ai，再把登录状态存入账号。</p>
+    <ol class="olsteps login-steps">
+      <li>
+        <label for="loginAccount">选择账号</label>
+        <div id="loginChoice">
+          <select id="loginAccount"></select>
+          <div id="loginNew">
+            <label for="loginLabel">新账号名称（可选）</label>
+            <input id="loginLabel" type="text" maxlength="200" autocomplete="off" placeholder="例如 muse-main">
+          </div>
+          <div class="hint" id="loginRoute"></div>
+        </div>
+      </li>
+      <li><b>打开浏览器</b><div class="hint">窗口会出现在运行本程序的电脑上。</div></li>
+      <li><b>在该窗口登录 muse.ai</b><div class="hint">登录完成后先不要关闭窗口，回到这里。</div></li>
+      <li><b>保存登录状态</b><div class="hint">登录状态存入账号后，窗口会自动关闭。</div></li>
+    </ol>
+  </div>
+  <div class="login-state" id="loginState" hidden>
+    <span class="led" aria-hidden="true"></span>
+    <div>
+      <b id="loginName" data-no-i18n></b>
+      <div id="loginStatus" role="status"></div>
+    </div>
+    <span class="mono" id="loginTimer" role="timer"></span>
+  </div>
+  <div id="loginError" class="dlg-error" role="alert"></div>
+  <div class="proxy-actions">
+    <button type="button" class="danger" id="loginCancel" onclick="cancelGuidedBrowser()">关闭窗口</button>
+    <button type="button" class="ghost" id="loginDismiss" onclick="$('loginDialog').close()">取消</button>
+    <button type="button" id="loginStart" onclick="startGuidedBrowser()">打开浏览器</button>
+    <button type="button" id="loginSave" onclick="saveGuidedBrowser()">我已登录，保存</button>
+    <button type="button" id="loginTest" onclick="testGuidedAccount()">检测账号</button>
+  </div>
+</dialog>
