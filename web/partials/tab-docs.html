@@ -11,7 +11,7 @@
       <div class="tblwrap"><table>
         <thead><tr><th>模型 ID</th><th>用途</th><th>接口</th></tr></thead>
         <tbody>
-          <tr><td class="mono">muse-spark</td><td>文本 / 代码对话（支持流式）</td><td class="mono">POST /v1/chat/completions<br>POST /v1/responses</td></tr>
+          <tr><td class="mono">muse-spark</td><td>文本 / 代码对话（支持流式）</td><td class="mono">POST /v1/chat/completions<br>POST /v1/responses<br>POST /v1/messages<br>POST /v1beta/models/{model}:generateContent</td></tr>
           <tr><td class="mono">muse-image</td><td>文生图 / 图像编辑</td><td class="mono">POST /v1/images/generations</td></tr>
           <tr><td class="mono">muse-video</td><td>文生视频 / 图生视频</td><td class="mono">POST /v1/videos → GET /v1/videos/{id}</td></tr>
         </tbody>
@@ -80,7 +80,13 @@ t = requests.post(<span class="s">"BASE/v1/videos"</span>, json={<span class="s"
     time.sleep(<span class="s">5</span>)
 <span class="k">print</span>(s)</pre>
 
-      <h4>6. 管理接口</h4>
+      <h4>6. MCP（给 Claude Code、Cursor 等智能体）</h4>
+      <pre class="code"><span class="cp" onclick="cp(this)">复制</span><span class="c"># 支持 HTTP 的客户端，以 Claude Code 为例</span>
+claude mcp add --transport http muse <span class="s">"BASE/mcp"</span> --header <span class="s">"x-api-key: $MUSE2API_KEY"</span>
+
+<span class="c"># 只支持 stdio 的客户端：命令 python mcp_server.py，环境变量 MUSE2API_URL、MUSE2API_KEY</span></pre>
+
+      <h4>7. 管理接口</h4>
       <div class="tblwrap"><table>
         <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>
         <tbody>
@@ -92,20 +98,21 @@ t = requests.post(<span class="s">"BASE/v1/videos"</span>, json={<span class="s"
           <tr><td class="mono">POST</td><td class="mono">/admin/accounts/{id}/test</td><td>真实校验会话有效性（顺带刷新额度）</td></tr>
           <tr><td class="mono">POST</td><td class="mono">/admin/accounts/{id}/quota</td><td>实时读取该账号剩余额度</td></tr>
           <tr><td class="mono">POST</td><td class="mono">/admin/accounts/{id}/cookies</td><td>更新该账号 cookie</td></tr>
+          <tr><td class="mono">GET / PUT</td><td class="mono">/admin/settings</td><td>查看 / 修改运行设置</td></tr>
           <tr><td class="mono">GET</td><td class="mono">/admin/tasks</td><td>任务记录</td></tr>
           <tr><td class="mono">GET</td><td class="mono">/admin/media</td><td>媒体库列表</td></tr>
           <tr><td class="mono">POST</td><td class="mono">/admin/media/delete</td><td>批量删除媒体文件</td></tr>
         </tbody>
       </table></div>
 
-      <h4>7. 鉴权</h4>
+      <h4>8. 鉴权</h4>
       <div class="hint" style="margin:0" data-i18n="auth-hint">
         除 <code>/healthz</code>、<code>/readyz</code>、<code>/v1/media/*</code> 外，其余接口均需
         <code>Authorization: Bearer &lt;API Key&gt;</code>。API Key 在服务器
         <code>/opt/muse2api/.env</code> 的 <code>MUSE2API_KEY</code> 中配置。
       </div>
 
-      <h4>8. 接入各类客户端 / 智能体</h4>
+      <h4>9. 接入各类客户端 / 智能体</h4>
       <div class="hint">
         凡是支持「自定义 OpenAI 兼容端点」的客户端，都只填三个值就能用：
       </div>
@@ -135,18 +142,19 @@ t = requests.post(<span class="s">"BASE/v1/videos"</span>, json={<span class="s"
           <tr><td>翻译 / 总结 / 解释类工具</td><td class="mono">POST /v1/chat/completions</td><td><span class="badge ok">✅ 可用</span></td></tr>
           <tr><td>画图类客户端</td><td class="mono">POST /v1/images/generations</td><td><span class="badge ok">✅ 可用</span></td></tr>
           <tr><td>视频生成客户端</td><td class="mono">POST /v1/videos（异步轮询）</td><td><span class="badge ok">✅ 可用</span></td></tr>
-          <tr><td>需要「工具调用」的自主 Agent 模式</td><td class="mono">tool_calls / function calling</td><td><span class="badge warn">⚠️ 不可用</span></td></tr>
+          <tr><td>JSON 结构化输出</td><td class="mono">response_format / text.format</td><td><span class="badge ok">✅ 可用</span></td></tr>
+          <tr><td>Claude Code / Cursor 等智能体的生图、生视频工具</td><td class="mono">POST /mcp</td><td><span class="badge ok">✅ 可用</span></td></tr>
+          <tr><td>需要「工具调用」的自主 Agent 模式</td><td class="mono">tool_calls / function calling</td><td><span class="badge warn">⚠️ 实验性</span></td></tr>
         </tbody>
       </table></div>
 
       <div class="hint" style="margin-top:8px" data-i18n="tool-calls-hint">
-        <b>关于「工具调用」这条限制（重要，已实测）：</b><br>
-        muse.ai 的网页助手对「输出伪工具调用 JSON」有明确的对齐拒绝策略 —— 实测原话是
-        「我不会按这种 JSON 格式输出'伪工具调用'——我没有 get_weather 这个工具」。
-        用三种不同措辞、不同位置的提示词协议去适配，全部失败。<br>
-        所以：依赖 <code>tool_calls</code> 的<b>自主 Agent 模式</b>（自动读写文件、执行命令那一类）接不了；
-        但所有<b>问答式</b>用法 —— 对话、写代码、解释、翻译、总结、生图、生视频 —— <b>全部完全可用</b>。<br>
-        客户端若强行带上 <code>tools</code> 字段，接口不会报错，会忽略工具声明、按普通对话正常回答。
+        <b>关于「工具调用」：</b><br>
+        Muse 没有原生的 <code>tool_calls</code>，早先直接让它「输出工具调用 JSON」会被拒绝，所以默认忽略
+        <code>tools</code> 字段、按普通对话回答，接口不会报错。<br>
+        想试的话，在「运行设置」里打开「工具调用（实验性）」，或只对单次请求加请求头
+        <code>X-Muse2api-Tool-Protocol: 1</code>：服务会换一种说法让 Muse 给出下一步操作，校验参数后转成标准
+        <code>tool_calls</code>。能否稳定遵守取决于 Muse，请先小范围试用。
       </div>
     </div>
   </section>

@@ -3,16 +3,20 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import logging
 import os
 import re
+import shutil
 import tempfile
 import threading
 import time
 import uuid
 
+import muse_replies
 from proxy import public_proxy
 
 _LOCK = threading.RLock()
+log = logging.getLogger("muse2api")
 
 # 登录会话存在性检查；可用性仍须经上游认证（与 engine 一致）
 # hatch_vml 是可选工作区令牌，缺失不能据此拒绝会话导入
@@ -137,23 +141,69 @@ def account_expiry(cookies_exp: dict | None,
     return exp
 
 
+def _load(path: str, kind: type):
+    with open(path, encoding="utf-8") as f:
+        obj = json.load(f)
+    if not isinstance(obj, kind):
+        raise ValueError(f"expected {kind.__name__}, got {type(obj).__name__}")
+    return obj
+
+
 def _read(path: str, default):
+    """读取 JSON；文件损坏时改用上一份 .bak，并把坏文件原样留作 .corrupt-*。
+
+    以前解析失败会直接当成空池，下一次保存就把全部账号覆盖掉。
+    """
     if not os.path.isfile(path):
         return default
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:  # noqa: BLE001
+        return _load(path, type(default))
+    except (ValueError, RecursionError) as exc:
+        # 移走而不是复制：否则下一次保存会把坏文件当成「上一份」盖掉好的 .bak。
+        kept = f"{path}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}"
+        os.replace(path, kept)
+        log.error("%s 已损坏（%s），原文件保留在 %s", os.path.basename(path), type(exc).__name__, kept)
+    try:
+        obj = _load(path + ".bak", type(default))
+    except (OSError, ValueError, RecursionError):
+        log.error("%s 没有可用的备份，将从空数据开始", os.path.basename(path))
         return default
+    shutil.copy2(path + ".bak", path)
+    log.warning("%s 已从上一份备份恢复，共 %d 条", os.path.basename(path), len(obj))
+    return obj
 
 
-def _write(path: str, obj):
+def _keep_previous(path: str):
+    """把当前文件留作 .bak；它总是一次完整写入的结果。"""
+    bak = path + ".bak"
+    if not os.path.exists(path):
+        return
+    try:
+        if os.path.exists(bak):
+            os.unlink(bak)
+        try:
+            os.link(path, bak)
+        except OSError:         # 文件系统不支持硬链接
+            shutil.copy2(path, bak)
+    except OSError as exc:
+        log.warning("无法更新备份 %s (%s)", os.path.basename(bak), type(exc).__name__)
+
+
+def _write(path: str, obj, *, durable: bool = True):
+    """原子写。durable=True 时先落盘再替换，断电也不会留下半份文件。"""
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)
+    # 任务记录可能很大且写得很勤：不缩进、不强制落盘。
+    text = json.dumps(obj, ensure_ascii=False, indent=1 if durable else None)
     fd, tmp = tempfile.mkstemp(dir=d)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False, indent=1)
+            f.write(text)
+            if durable:
+                f.flush()
+                os.fsync(f.fileno())
+        if durable:
+            _keep_previous(path)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -261,7 +311,7 @@ class Store:
 
     @classmethod
     def is_weekly_video_quota_reason(cls, reason: str) -> bool:
-        return bool(reason and cls._WEEKLY_QUOTA_RE.search(reason))
+        return bool(reason and (cls._WEEKLY_QUOTA_RE.search(reason) or muse_replies.quota_weekly(reason)))
 
     _REGION_VIDEO_RE = re.compile(
         r"(?:国家|(?:所在|当前)[^。！？!?\n]{0,8}地区)[^。！？!?\n]{0,28}(?:不支持|不提供|不可用|暂不支持|未开放|无法使用)|"
@@ -273,7 +323,7 @@ class Store:
 
     @classmethod
     def is_region_video_reason(cls, reason: str) -> bool:
-        return bool(reason and cls._REGION_VIDEO_RE.search(reason))
+        return bool(reason and (cls._REGION_VIDEO_RE.search(reason) or muse_replies.region_blocked(reason)))
 
     @staticmethod
     def format_cooldown_wake(until: int, now: int | None = None) -> str:
@@ -293,6 +343,9 @@ class Store:
     def _weekly_reset_ts(acc: dict) -> int:
         """Parse the account quota snapshot's weekly reset date to a timestamp."""
         quota = acc.get("quota") or {}
+        exact = quota.get("weekly_reset_at")    # only the HTTP reader knows the exact moment
+        if isinstance(exact, (int, float)) and exact > 0:
+            return int(exact)
         text = str(quota.get("weekly_reset") or "").strip()
         if not text:
             return 0
@@ -717,9 +770,23 @@ class Store:
                  "status": "queued", "created_at": int(time.time()),
                  "updated_at": int(time.time()), "result": None, "error": None}
             self.tasks[tid] = t
-            _write(self.cfg.tasks_file, self.tasks)
+            self._trim_tasks()
+            _write(self.cfg.tasks_file, self.tasks, durable=False)
             self._last_task_disk_write = time.monotonic()
             return t
+
+    def _trim_tasks(self):
+        """按 cfg.max_tasks 淘汰最旧的已结束任务（0 = 全部保留）。只删记录，不删媒体文件。"""
+        limit = int(getattr(self.cfg, "max_tasks", 0) or 0)
+        excess = len(self.tasks) - limit
+        if limit <= 0 or excess <= 0:
+            return
+        # 最近 24 小时的记录还要用来恢复视频额度统计。
+        cutoff = time.time() - self.VIDEO_WINDOW_SEC
+        done = sorted((t.get("created_at") or 0, tid) for tid, t in self.tasks.items()
+                      if t.get("status") in ("completed", "failed") and (t.get("created_at") or 0) < cutoff)
+        for _, tid in done[:excess]:
+            del self.tasks[tid]
 
     def update_task(self, tid: str, **kw):
         with _LOCK:
@@ -738,7 +805,7 @@ class Store:
                 or (now_mono - self._last_task_disk_write) >= 3.0
             )
             if should_flush:
-                _write(self.cfg.tasks_file, self.tasks)
+                _write(self.cfg.tasks_file, self.tasks, durable=False)
                 self._last_task_disk_write = now_mono
             return t
 
@@ -756,7 +823,7 @@ class Store:
         with _LOCK:
             if tid in self.tasks:
                 del self.tasks[tid]
-                _write(self.cfg.tasks_file, self.tasks)
+                _write(self.cfg.tasks_file, self.tasks, durable=False)
                 return True
             return False
 
@@ -767,5 +834,5 @@ class Store:
             keep_ids = {t["id"] for t in items[:keep]}
             removed = len(self.tasks) - len(keep_ids)
             self.tasks = {k: v for k, v in self.tasks.items() if k in keep_ids}
-            _write(self.cfg.tasks_file, self.tasks)
+            _write(self.cfg.tasks_file, self.tasks, durable=False)
             return max(0, removed)

@@ -141,7 +141,7 @@ class ChatVisionEndpointTests(unittest.TestCase):
         self.calls: list[dict] = []
 
         def fake_stream(cookies, prompt, expires, timeout, account_id=None,
-                        reference_images=None):
+                        reference_images=None, **_):
             self.calls.append({"prompt": prompt, "images": reference_images})
             yield from ["Looked ", "at it"]
 

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 HOME = tempfile.TemporaryDirectory(prefix="muse-proxy-routing-")
 os.environ.update(MUSE2API_HOME=HOME.name, MUSE2API_PROFILE_ROOT=HOME.name,
-                  MUSE2API_KEY="test-only")
+                  MUSE2API_KEY="test-only",
+                  MUSE2API_TRANSPORT="browser")  # these checks stub the Chromium path
 import app
 import requests
 

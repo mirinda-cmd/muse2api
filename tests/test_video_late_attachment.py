@@ -11,6 +11,8 @@ import sys
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import muse_replies  # noqa: E402
 
 
 def load_waiter(path):
@@ -18,7 +20,7 @@ def load_waiter(path):
     engine = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "MuseEngine")
     names = {"_wait_attachment", "_clean_model_text", "_media_refusal_text", "_media_status_pending",
              "_media_progress_pending", "_media_completion_claim", "_media_service_busy",
-             "_media_quota_exhausted", "_click_builtin_option", "_open_video_viewer"}
+             "_media_quota_exhausted", "_media_quota_weekly", "_click_builtin_option", "_open_video_viewer"}
     methods = [n for n in engine.body if (isinstance(n, ast.FunctionDef) and n.name in names) or (
         isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and (
             t.id.startswith("_SERVICE_BUSY") or t.id.startswith("_QUOTA_EXHAUSTED")
@@ -37,7 +39,7 @@ def load_waiter(path):
                      keywords=[], body=[ast.Pass()], decorator_list=[]),
         ast.ClassDef(name="Waiter", bases=[], keywords=[], body=methods, decorator_list=[]),
     ], type_ignores=[])
-    scope = {"re": re, "json": json,
+    scope = {"re": re, "json": json, "muse_replies": muse_replies,
              "log": SimpleNamespace(info=lambda *a, **k: None, warning=lambda *a, **k: None,
                                     debug=lambda *a, **k: None)}
     exec(compile(ast.fix_missing_locations(module), str(path), "exec"), scope)

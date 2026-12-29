@@ -69,7 +69,7 @@ class VersionReportingTests(unittest.TestCase):
             result=app._check_update_sync(force=True)
         self.assertEqual(result['remote_version'],'1.6.19')
         self.assertTrue(any(u.startswith('https://gh-proxy.test/https://raw.githubusercontent.com/') for u,_ in seen),seen)
-        self.assertTrue(any(u=='https://api.github.com/repos/czg86389-hub/muse2api/commits' for u,_ in seen),seen)
+        self.assertTrue(any(u==f'https://api.github.com/repos/{app.REPO_SLUG}/commits' for u,_ in seen),seen)
         self.assertTrue(all(kw.get('proxies')=={'http':'http://127.0.0.1:7890','https':'http://127.0.0.1:7890'} for _,kw in seen))
 
         # When GITHUB_TOKEN is set without allow-token opt-in, public mirror prefix must be skipped

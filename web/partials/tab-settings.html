@@ -60,5 +60,56 @@
           </div>
         </form>
       </div>
+
+      <div class="card">
+        <h3>
+          <svg class="h-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+          与 Muse 的连接
+        </h3>
+        <div class="hint">直连省去浏览器，启动快、占内存少；只有在提示词还没发出时失败，才会改用 Chromium 重试。</div>
+        <div class="tblwrap"><table>
+          <tbody>
+            <tr><td>当前通道</td><td id="transportState">—</td></tr>
+            <tr><td>本次启动以来的任务</td><td id="transportJobs">—</td></tr>
+            <tr><td>最近一次改用浏览器</td><td id="transportFallback" style="white-space:normal;word-break:break-word">—</td></tr>
+            <tr><td>账号与槽位</td><td id="poolCapacity">—</td></tr>
+          </tbody>
+        </table></div>
+        <div class="hint" id="noiseMissing" style="display:none;margin:12px 0 0">缺少 cryptography 依赖，直连不可用。请执行 pip install -r requirements.txt 后重启。</div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <svg class="h-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+          运行设置
+        </h3>
+        <div class="hint">保存后立即生效，不用重启；进行中的任务不受影响。</div>
+        <form id="liveSettingsForm" novalidate onsubmit="event.preventDefault();saveSettings()">
+          <div class="set-rows">
+            <label>连接方式
+              <select name="transport">
+                <option value="auto">自动（直连优先）</option>
+                <option value="noise">只用直连</option>
+                <option value="browser">只用浏览器</option>
+              </select></label>
+            <label>并发任务数<input name="max_concurrency" type="number" min="1" max="1000" required></label>
+            <label>生图时限（秒）<input name="image_timeout" type="number" min="10" max="7200" required></label>
+            <label>视频时限（秒）<input name="video_timeout" type="number" min="10" max="7200" required></label>
+            <label>对话时限（秒）<input name="chat_timeout" type="number" min="10" max="7200" required></label>
+            <label>服务过载重试次数<input name="busy_retries" type="number" min="0" max="10" required></label>
+            <label>媒体保留天数（0 为永久）<input name="media_retention_days" type="number" min="0" max="3650" required></label>
+            <label>任务记录上限（0 为不限）<input name="max_tasks" type="number" min="0" max="1000000" required></label>
+          </div>
+          <div class="set-checks">
+            <label><input name="video_hedge" type="checkbox"> Muse 过载时用两个账号同时生成视频</label>
+            <label><input name="stream_reasoning" type="checkbox"> 对话附带思考过程</label>
+            <label><input name="tool_protocol" type="checkbox"> 工具调用（实验性）</label>
+            <label><input name="estimate_usage" type="checkbox"> 估算 token 用量</label>
+            <label><input name="keepalive_disabled_accounts" type="checkbox"> 已禁用的账号也保活</label>
+          </div>
+          <button id="liveSettingsSave" type="submit">保存设置</button>
+          <button id="liveSettingsReset" type="button" class="ghost" onclick="resetSettings()" style="display:none">恢复默认</button>
+        </form>
+      </div>
     </div>
   </section>

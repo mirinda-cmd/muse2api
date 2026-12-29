@@ -34,6 +34,10 @@ import uuid
 import unicodedata
 
 from cdp import CDP, http_json
+import muse_replies
+import quota_http
+from noise_client import NoiseClient, NoiseFallbackError
+from noise_protocol import NOISE_AVAILABLE
 from proxy import HTTPProxyRelay, request_proxy_context
 
 log = logging.getLogger("muse2api")
@@ -432,6 +436,11 @@ class MuseEngine:
         self.proxy_resolver = None
         self._last_http_renew: dict[str, float] = {}
         self._log = None
+        self._transport_lock = threading.Lock()
+        self._transport_jobs = {"noise": 0, "browser": 0, "fallback": 0}
+        self._last_fallback: dict | None = None
+        self._noise_failures = 0
+        self._noise_paused_until = 0.0
         os.makedirs(cfg.profile_dir, exist_ok=True)
 
     def _ensure_local(self):
@@ -464,6 +473,107 @@ class MuseEngine:
     @current_context_id.setter
     def current_context_id(self, val: str | None):
         self._ensure_local().current_context_id = val
+
+    # ---------------- 通道选择：Noise 直连 / Chromium ----------------
+    # 连续多次在发送前失败，多半是 Muse 改了协议或网关不可达：先停用直连一段时间，
+    # 免得每个任务都白等一轮再切到 Chromium。
+    NOISE_PAUSE_AFTER = 3
+    NOISE_PAUSE_SEC = 600.0
+
+    def _transport_mode(self) -> str:
+        return getattr(self.cfg, "transport", "browser")
+
+    def uses_noise(self, cookies: dict | None) -> bool:
+        """本次任务是否走直连（决定要不要提前启动 Chromium）。"""
+        mode = self._transport_mode()
+        if mode == "browser" or not (cookies or {}).get("hatch_sess"):
+            return False
+        if mode == "noise":
+            return True
+        return NOISE_AVAILABLE and time.monotonic() >= self._noise_paused_until
+
+    def _noise_client(self, cookies: dict, expires: dict | None, account_id: str | None) -> NoiseClient:
+        if not NOISE_AVAILABLE:
+            raise MuseGenerationError("MUSE2API_TRANSPORT=noise 需要 cryptography 库，请执行 pip install -r requirements.txt")
+        return NoiseClient(self, cookies, expires, account_id=account_id,
+                           proxy=self._resolve_proxy(account_id))
+
+    def _note_transport(self, name: str):
+        with self._transport_lock:
+            self._transport_jobs[name] += 1
+            if name == "noise":
+                self._noise_failures = 0
+
+    def _fall_back_to_browser(self, kind: str, exc: Exception, cookies: dict, expires: dict | None,
+                              account_id: str | None) -> tuple[dict, dict | None]:
+        """直连在提示词送出前失败：启动 Chromium 并返回应继续使用的 cookie；noise 模式则直接报错。"""
+        if isinstance(exc, MuseSessionUnavailable) and exc.cookies:
+            cookies, expires = exc.cookies, exc.cookies_exp or expires
+            if exc.rotated:
+                self._report_rotated_cookies(account_id, cookies, expires)
+        if self._transport_mode() == "noise":
+            raise MuseGenerationError(str(exc)) from None
+        with self._transport_lock:
+            self._transport_jobs["fallback"] += 1
+            self._last_fallback = {"kind": kind, "reason": str(exc)[:240], "at": int(time.time())}
+            # An unassigned workspace is that account's problem, not the transport's.
+            if isinstance(exc, NoiseFallbackError):
+                self._noise_failures += 1
+                if self._noise_failures >= self.NOISE_PAUSE_AFTER:
+                    self._noise_failures = 0
+                    self._noise_paused_until = time.monotonic() + self.NOISE_PAUSE_SEC
+                    log.warning("Noise 直连连续 %d 次失败，%d 分钟内改用 Chromium",
+                                self.NOISE_PAUSE_AFTER, self.NOISE_PAUSE_SEC // 60)
+        log.warning("【Noise 直连 → Chromium】%s（提示词尚未送出）", exc)
+        try:
+            self.start()
+        except OSError as start_exc:
+            raise MuseGenerationError(
+                f"{exc}；备用的 Chromium 也无法启动 ({type(start_exc).__name__})") from None
+        return cookies, expires
+
+    def verify_session(self, cookies: dict, expires: dict | None = None, account_id: str | None = None):
+        """确认账号真的能用：直连时完成一次续签 + 网关握手，否则真实打开 muse.ai 页面。"""
+        if self.uses_noise(cookies):
+            client = self._noise_client(cookies, expires, account_id)
+            try:
+                client.verify()
+                return
+            except (NoiseFallbackError, MuseSessionUnavailable) as exc:
+                cookies, expires = self._fall_back_to_browser("check", exc, cookies, expires, account_id)
+        else:
+            self.start()
+        self.refresh(cookies, expires, account_id=account_id)
+
+    def read_quota(self, cookies: dict, expires: dict | None = None, account_id: str | None = None) -> dict:
+        """读取账号额度：先走 HTTP，读不到再打开 Settings 面板（browser 模式只用面板）。"""
+        if self._transport_mode() != "browser" and (cookies or {}).get("hatch_sess"):
+            try:
+                return quota_http.fetch_quota(self, cookies, expires, self._resolve_proxy(account_id),
+                                              account_id=account_id)
+            except (MuseAuthError, MuseProxyError):
+                raise
+            except MuseGenerationError as exc:
+                if self._transport_mode() == "noise":
+                    raise
+                log.warning("HTTP 读取额度失败，改用 Settings 面板: %s", exc)
+        self.start()
+        return self.quota(cookies, expires, account_id=account_id)
+
+    def transport_stats(self) -> dict:
+        with self._transport_lock:
+            paused = max(0, int(self._noise_paused_until - time.monotonic()))
+            return {"mode": self._transport_mode(), "noise_available": NOISE_AVAILABLE,
+                    "noise_paused_sec": paused, "jobs": dict(self._transport_jobs),
+                    "last_fallback": dict(self._last_fallback) if self._last_fallback else None}
+
+    def _resolve_proxy(self, account_id: str | None) -> dict | None:
+        """A lease snapshots routing; a concurrent config edit must never change its exit."""
+        local = self._ensure_local()
+        if hasattr(local, "proxy_snapshot"):
+            return copy.deepcopy(local.proxy_snapshot)
+        resolver = getattr(self, "proxy_resolver", None)
+        return copy.deepcopy(resolver(account_id)) if resolver and account_id else None
 
     # ---------------- 浏览器生命周期 ----------------
     def _debug_url(self):
@@ -1034,6 +1144,7 @@ class MuseEngine:
                 "status": sj.get("status"),
                 "vm_id": vm_id,
                 "vm_state": vm_state,
+                "endpoint_url": sj.get("endpoint_url"),
                 "wake_ok": wake_ok,
                 "wake_requested": wake_requested,
                 "one_tap_renewed": one_tap_renewed,
@@ -1205,11 +1316,7 @@ class MuseEngine:
             log.warning("保存轮换后的 cookie 失败 %s: %s", account_id, e)
 
     def ensure_page(self, cookies: dict, expires: dict | None = None, account_id: str | None = None):
-        resolver = getattr(self, "proxy_resolver", None)
-        local = self._ensure_local()
-        # A lease snapshots routing; a concurrent config edit must never change its exit.
-        proxy = copy.deepcopy(local.proxy_snapshot if hasattr(local, "proxy_snapshot")
-                              else resolver(account_id) if resolver and account_id else None)
+        proxy = self._resolve_proxy(account_id)
         if (self.page is not None
                 and getattr(self._ensure_local(), "proxy_config", None) == proxy
                 and (account_id is None or getattr(self, "current_acc_id", None) == account_id)):
@@ -1891,7 +1998,7 @@ class MuseEngine:
                     ref_probe = refusal_source or refusal
                     if self._media_quota_exhausted(ref_probe):
                         clean_ref = self._clean_model_text(ref_probe)
-                        if self._QUOTA_EXHAUSTED_WEEKLY_RE.search(ref_probe):
+                        if self._media_quota_weekly(ref_probe):
                             raise MuseQuotaExhaustedError(f"视频周额度已耗尽（恢复时间未知）: {clean_ref}")
                         raise MuseQuotaExhaustedError(f"账号视频/媒体额度已耗尽: {clean_ref}")
                     raise MuseModelRefusalError(f"模型未生成媒体，仅返回文本: {refusal}")
@@ -1908,7 +2015,7 @@ class MuseEngine:
                         quota_last, quota_stable = cur_txt, 0
                     if quota_stable >= 3 and elapsed > 5.0:
                         clean = self._clean_model_text(cur_txt)
-                        if self._QUOTA_EXHAUSTED_WEEKLY_RE.search(cur_txt):
+                        if self._media_quota_weekly(cur_txt):
                             raise MuseQuotaExhaustedError(f"视频周额度已耗尽（恢复时间未知）: {clean}")
                         raise MuseQuotaExhaustedError(f"账号视频/媒体额度已耗尽: {clean}")
                 else:
@@ -1942,7 +2049,7 @@ class MuseEngine:
                         if txt_stable >= 15 and elapsed > 8.0:
                             clean = self._clean_model_text(cur_txt)
                             if self._media_quota_exhausted(cur_txt):
-                                if self._QUOTA_EXHAUSTED_WEEKLY_RE.search(cur_txt):
+                                if self._media_quota_weekly(cur_txt):
                                     raise MuseQuotaExhaustedError(f"视频周额度已耗尽（恢复时间未知）: {clean}")
                                 raise MuseQuotaExhaustedError(f"账号视频/媒体额度已耗尽: {clean}")
                             if self._media_service_busy(cur_txt):
@@ -2119,7 +2226,7 @@ class MuseEngine:
 
     @staticmethod
     def _clean_model_text(text: str, limit: int = 240) -> str:
-        clean = re.sub(r"\s+", " ", text or "").strip()
+        clean = re.sub(r"\s+", " ", muse_replies.strip_widgets(text)).strip()
         return clean[:limit]
 
     # Require an actual exhaustion statement; a weekly allowance or a reset notice isn't one.
@@ -2152,7 +2259,13 @@ class MuseEngine:
     )
 
     @classmethod
+    def _media_quota_weekly(cls, text: str) -> bool:
+        return bool(cls._QUOTA_EXHAUSTED_WEEKLY_RE.search(text or "")) or muse_replies.quota_weekly(text)
+
+    @classmethod
     def _media_quota_exhausted(cls, text: str) -> bool:
+        if muse_replies.quota_exhausted(text):
+            return True
         clean = cls._clean_model_text(text, limit=2000)
         if not clean or clean.endswith(("?", "？")) or re.search(
                 r"(?:尚未|仍未|没有|未)(?:达|用完|耗尽)|(?:额度|配额)(?:已经?)?恢复(?!后)|(?:额度|配额)(?:还|仍)?(?:剩余?|可用)|"
@@ -2268,16 +2381,17 @@ class MuseEngine:
                 r"(?:正在|继续|接下来|准备|待|完成后|拼接后)", text):
             return False
         stripped = cls._MEDIA_FUTURE_TENSE_RE.sub("", text)
-        return bool(cls._MEDIA_COMPLETION_CLAIM_RE.search(stripped))
+        return bool(cls._MEDIA_COMPLETION_CLAIM_RE.search(stripped)) or muse_replies.media_claimed_done(text)
 
     @classmethod
     def _media_status_pending(cls, text: str) -> bool:
         """A success claim or start-status note can precede an attachment; neither is delivery proof."""
         if not text or cls._media_quota_exhausted(text) or cls._media_service_busy(text):
             return False
-        if cls._MEDIA_NEGATED_RE.search(text):
+        if cls._MEDIA_NEGATED_RE.search(text) or muse_replies.error_code(text):
             return False
-        return cls._media_progress_pending(text) or cls._media_completion_claim(text)
+        return (cls._media_progress_pending(text) or cls._media_completion_claim(text)
+                or muse_replies.media_in_progress(text))
 
     # Muse's agent reports its own media-backend outages in prose, e.g.
     # "视频服务那边暂时过载了（503）" / "视频生成服务暂时不可用" / "video service is overloaded".
@@ -2297,9 +2411,13 @@ class MuseEngine:
     @classmethod
     def _media_service_busy(cls, text: str) -> bool:
         """True only when the reply blames a temporary outage of Muse's media service."""
+        if muse_replies.error_code(text):
+            return muse_replies.error_code(text) == "BUSY"
         clean = cls._clean_model_text(text, limit=2000)
         if not clean or cls._SERVICE_BUSY_EXCLUDE_RE.search(clean):
             return False
+        if muse_replies.service_busy(clean):
+            return True
         return bool(cls._SERVICE_BUSY_RE.search(clean))
 
     @classmethod
@@ -2318,7 +2436,8 @@ class MuseEngine:
         ]
         for line in reversed((text or "").splitlines()):
             clean = cls._clean_model_text(line)
-            if clean and any(re.search(pattern, clean, re.I) for pattern in patterns):
+            if clean and (any(re.search(pattern, clean, re.I) for pattern in patterns)
+                          or muse_replies.refusal(clean)):
                 return clean
         return ""
 
@@ -2419,19 +2538,33 @@ class MuseEngine:
 
     def chat_stream(self, cookies: dict, prompt: str, expires: dict | None = None,
                     timeout: int | None = None, account_id: str | None = None,
-                    stop_event=None, reference_images: list[str] | None = None):
+                    stop_event=None, reference_images: list[str] | None = None,
+                    emit_events: bool = False):
         """发一条消息，流式 yield 增量文本。
 
         reference_images 非空时先把图片附件传进输入框（复用生图的参考素材管线），
         回复结束/中断后清理临时文件；纯文本调用保持原路径、零额外开销。
+        emit_events=True 时改为 yield ("text"|"reasoning"|"media", 内容)；
+        思考过程和附带媒体只有直连通道能拿到，Chromium 通道只产出 "text"。
         """
         timeout = int(timeout or getattr(self.cfg, "chat_timeout", 300))
+        refs = list(reference_images or [])
+        if self.uses_noise(cookies):
+            try:
+                yield from self._noise_client(cookies, expires, account_id).chat_stream(
+                    prompt, timeout=timeout, stop_event=stop_event,
+                    reference_images=refs, emit_events=emit_events)
+                self._note_transport("noise")
+                return
+            except (NoiseFallbackError, MuseSessionUnavailable) as exc:
+                cookies, expires = self._fall_back_to_browser("chat", exc, cookies, expires, account_id)
         self.ensure_page(cookies, expires, account_id=account_id)
         self.reset_thread(for_chat=True)
-        refs = list(reference_images or [])
         upload = self._attach_images(refs) if refs else None
         try:
-            yield from self._chat_stream_turn(prompt, timeout, stop_event)
+            for piece in self._chat_stream_turn(prompt, timeout, stop_event):
+                yield ("text", piece) if emit_events else piece
+            self._note_transport("browser")
         finally:
             if upload:
                 shutil.rmtree(upload["dir"], ignore_errors=True)
@@ -2887,13 +3020,8 @@ class MuseEngine:
         self.page.send("DOM.setFileInputFiles",
                        {"files": paths, "objectId": object_id}, timeout=60)
 
-    def _attach_images(self, image_data: list[str]) -> dict | None:
-        """逐个附加参考素材（图片/视频/音频/文档），并确认全部进入输入框。
-
-        返回 {"dir": 临时目录, "hashes": 素材 sha256 集合}；调用方在生成结束后
-        删除临时目录（Chromium 在发送时才读取文件内容），并用 hashes 防止把
-        刚上传的素材当成生成结果交付。
-        """
+    def _load_references(self, image_data: list[str]) -> list[tuple[int, bytes, str]]:
+        """读取并校验参考素材，返回 [(序号, 内容, MIME)]；浏览器与 Noise 通道共用。"""
         if len(image_data) > MAX_REFERENCE_IMAGES:
             raise MuseGenerationError(f"参考素材最多 {MAX_REFERENCE_IMAGES} 个")
         files = []
@@ -2913,6 +3041,16 @@ class MuseEngine:
                 raise MuseGenerationError(
                     f"参考素材总大小超过 {MAX_REFERENCE_TOTAL_BYTES // _MIB} MiB 限制")
             files.append((index + 1, data, mime))
+        return files
+
+    def _attach_images(self, image_data: list[str]) -> dict | None:
+        """逐个附加参考素材（图片/视频/音频/文档），并确认全部进入输入框。
+
+        返回 {"dir": 临时目录, "hashes": 素材 sha256 集合}；调用方在生成结束后
+        删除临时目录（Chromium 在发送时才读取文件内容），并用 hashes 防止把
+        刚上传的素材当成生成结果交付。
+        """
+        files = self._load_references(image_data)
         if not files:
             return None
 
@@ -2993,16 +3131,27 @@ class MuseEngine:
                  reference_images: list[str] | None = None,
                  stop_event=None) -> dict:
         deadline = time.monotonic() + timeout
+        refs = list(reference_images or ([] if not reference_image else [reference_image]))
+        if self.uses_noise(cookies):
+            try:
+                result = self._noise_client(cookies, expires, account_id).generate(
+                    prompt, expect=expect, timeout=timeout, on_progress=on_progress,
+                    reference_images=refs, stop_event=stop_event)
+                self._note_transport("noise")
+                return result
+            except (NoiseFallbackError, MuseSessionUnavailable) as exc:
+                cookies, expires = self._fall_back_to_browser(expect, exc, cookies, expires, account_id)
         self.ensure_page(cookies, expires, account_id=account_id)
         self.reset_thread(for_chat=False)
         self._scroll_bottom()
-        refs = list(reference_images or ([] if not reference_image else [reference_image]))
         upload = self._attach_images(refs) if refs else None
         if not refs:
             self._clear_attachments()
         try:
-            return self._generate_attached(prompt, expect, deadline, on_progress,
-                                           stop_event, (upload or {}).get("hashes") or set())
+            result = self._generate_attached(prompt, expect, deadline, on_progress,
+                                             stop_event, (upload or {}).get("hashes") or set())
+            self._note_transport("browser")
+            return result
         finally:
             if upload:
                 shutil.rmtree(upload["dir"], ignore_errors=True)

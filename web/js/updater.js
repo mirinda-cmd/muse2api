@@ -144,6 +144,7 @@ async function loadStatus(){
   try{
     const d = await api('/admin/status');
     renderGenerationQueue(d.generation_queue, d.config);
+    renderTransport(d.transport, d.pool);
     $('pSvc').className = 'pill on';
     $('pSvc').innerHTML = '<span class="led"></span>服务 <b>正常</b>';
     $('pBr').className = 'pill ' + (d.browser_running ? 'on' : 'off');
@@ -161,7 +162,7 @@ async function loadStatus(){
   }
 }
 
-function refreshAll(){ loadStatus(); loadPool(); loadApikey(); loadRepoStatus(false); }
+function refreshAll(){ loadStatus(); loadSettings(); loadPool(); loadApikey(); loadRepoStatus(false); }
 
 refreshAll();
 setInterval(() => {
