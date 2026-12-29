@@ -70,3 +70,7 @@ data/generation-queue.json
 data/runtime-settings.json
 data/*.corrupt-*
 data/tmp*
+
+# Saved proxies (with passwords) and the optional SQLite store (cookies)
+data/proxies.json*
+data/store.sqlite3*

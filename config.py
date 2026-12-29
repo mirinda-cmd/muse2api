@@ -74,6 +74,13 @@ def normalize_transport(value: str) -> str:
     return mode if mode in TRANSPORT_MODES else "auto"
 
 
+def normalize_storage_backend(value: str) -> str:
+    backend = (value or "").strip().lower()
+    if backend not in ("json", "sqlite"):
+        raise ValueError("storage backend must be json or sqlite")
+    return backend
+
+
 @dataclass
 class Config:
     base_dir: str = field(default_factory=lambda: _env("MUSE2API_HOME", _DEFAULT_BASE_DIR))
@@ -164,6 +171,12 @@ class Config:
     max_tasks: int = field(
         default_factory=lambda: max(0, int(_env("MUSE2API_MAX_TASKS", "0"))))
 
+    # Direct construction retains JSON compatibility. CFG selects the deployment backend.
+    storage_backend: str = "json"
+
+    def __post_init__(self):
+        self.storage_backend = normalize_storage_backend(self.storage_backend)
+
     @property
     def data_dir(self) -> str:
         return os.path.join(self.base_dir, "data")
@@ -190,6 +203,10 @@ class Config:
         return os.path.join(self.data_dir, "tasks.json")
 
     @property
+    def sqlite_file(self) -> str:
+        return os.path.join(self.data_dir, "store.sqlite3")
+
+    @property
     def runtime_settings_file(self) -> str:
         return os.path.join(self.data_dir, "runtime-settings.json")
 
@@ -199,4 +216,4 @@ class Config:
             os.makedirs(d, exist_ok=True)
 
 
-CFG = Config()
+CFG = Config(storage_backend=_env("MUSE2API_STORAGE_BACKEND", "json"))

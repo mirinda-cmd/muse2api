@@ -80,6 +80,8 @@ from store import _read as read_json, _write as write_json
 import noise_client
 from generation_timing import QueuePolicy, QueueSettings, TaskTiming
 from proxy import normalize_server, request_proxy_context, split_proxy_url
+from proxy_pool import ProxyPoolError, ProxyPoolManager
+from guided_login import GuidedLoginError, GuidedLoginManager
 from thumbnails import (VIDEO_FORMATS, ThumbnailUnavailable, clear_thumbnail,
                         source_version, video_thumbnail)
 
@@ -168,6 +170,8 @@ app.add_middleware(CORSMiddleware,
                    max_age=600)
 
 store = Store(CFG)
+PROXY_POOL = ProxyPoolManager(CFG)
+GUIDED_LOGIN = GuidedLoginManager(CFG, start_reaper=False)
 engine = MuseEngine(CFG)
 engine.proxy_resolver = lambda aid: (store.get_account(aid) or {}).get("proxy")
 
@@ -220,10 +224,17 @@ class ConcurrencyLock:
 
 class AccountPoolManager:
     """账号并发冲突管理器：确保同一账号不会同时被两个并发任务操作，多账号则并行执行。"""
-    def __init__(self, store_instance):
+    ROUTE_ERROR = "账号代理已停用或连接失败，请在代理页面检查"
+
+    def __init__(self, store_instance, proxy_pool=None):
         self.store = store_instance
+        self.proxy_pool = proxy_pool
         self.busy_accounts: set[str] = set()
         self.cond = threading.Condition()
+
+    def _route_unavailable(self, account: dict) -> bool:
+        return bool(self.proxy_pool and self.proxy_pool.state_for_route(account.get("proxy"))
+                    in ("quarantined", "disabled"))
 
     def acquire(self, account_id: str | None = None, preferred_id: str | None = None,
                 rotate: bool = True, force_rotate: bool = False,
@@ -231,7 +242,7 @@ class AccountPoolManager:
                 kind: str | None = None, extra_exclude: set[str] | None = None,
                 avoid_proxies: set[str] | None = None) -> dict:
         deadline = None if timeout is None else time.monotonic() + timeout
-        extra = set(extra_exclude or ())
+        extra = asked_extra = frozenset(extra_exclude or ())
         with self.cond:
             while True:
                 remaining = None if deadline is None else deadline - time.monotonic()
@@ -242,12 +253,16 @@ class AccountPoolManager:
                     acc = self.store.get_account(account_id)
                     if not acc or not acc.get("enabled", True):
                         raise MuseAuthError(f"指定账号 {account_id} 不存在或已禁用")
+                    if self._route_unavailable(acc):
+                        raise MuseProxyError(self.ROUTE_ERROR)
                     if kind == "video" and self.store.is_video_cooling(acc):
                         raise MuseQuotaExhaustedError("指定账号的视频处于冷却中，请稍后再试")
                     if account_id not in self.busy_accounts:
                         self.busy_accounts.add(account_id)
                         return acc
                 else:
+                    # 代理已停用或隔离的账号直接跳过，由其他账号接手
+                    extra = asked_extra | {a["id"] for a in self.store.accounts if self._route_unavailable(a)}
                     excl = self.busy_accounts | extra
                     pref = preferred_id if preferred_id not in excl else None
                     pick_kw = dict(
@@ -271,6 +286,8 @@ class AccountPoolManager:
                     raise MuseAuthError("没有可用账号，请先在管理页面导入 cookie")
                 # Busy leases may free up; IDs excluded for this attempt never will.
                 if not account_id and extra and all(a["id"] in extra for a in live):
+                    if any(a["id"] not in asked_extra for a in live):
+                        raise MuseProxyError(self.ROUTE_ERROR)
                     raise MuseGenerationError("本次任务没有其他可用账号")
                 if not account_id and kind == "video" and not self.store.has_non_cooling_video_account(extra):
                     earliest = self.store.earliest_video_cooldown(extra)
@@ -303,7 +320,7 @@ class AccountPoolManager:
 
 
 GEN_LOCK = ConcurrencyLock(limit=CFG.max_concurrency)
-ACCOUNT_POOL = AccountPoolManager(store)
+ACCOUNT_POOL = AccountPoolManager(store, PROXY_POOL)
 IMAGE_TASK_LOCK = threading.Lock()
 QUEUE_POLICY = QueuePolicy(os.path.join(CFG.data_dir, "generation-queue.json"))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -847,7 +864,7 @@ class AccountProxy(BaseModel):
             if previous.get("server") == self.server and previous.get("username", "") == self.username:
                 password = previous.get("password", "")
             elif self.username:
-                raise HTTPException(400, "Enter the proxy password when changing its server or username")
+                raise HTTPException(400, "修改代理地址或用户名后，请重新输入代理密码")
             else:
                 password = ""
         return {"server": self.server, "username": self.username, "password": password}
@@ -860,6 +877,13 @@ class AccountRequest(BaseModel):
     batch: str | None = None          # 多行文本，每行一个账号
     expires: dict[str, int] = Field(default_factory=dict)   # cookie 名 -> 过期时间戳
     proxy: AccountProxy | None = None
+    proxies: list[AccountProxy] = Field(default_factory=list)
+
+
+class ProxyAssignmentRequest(BaseModel):
+    account_ids: list[str] = Field(min_length=1)
+    proxies: list[AccountProxy] = Field(min_length=1)
+    mode: Literal["assign", "rotate"] = "assign"
 
 
 class AccountPatch(BaseModel):
@@ -870,6 +894,24 @@ class AccountPatch(BaseModel):
 
 class ProxyTestRequest(BaseModel):
     proxy: AccountProxy
+
+
+class ProxyPoolImport(BaseModel):
+    proxies: list[AccountProxy] = Field(min_length=1, max_length=1000)
+
+
+class ProxyPoolPatch(BaseModel):
+    name: str | None = Field(default=None, max_length=128)
+    enabled: bool | None = None
+
+
+class ProxyPoolBinding(BaseModel):
+    account_ids: list[str] = Field(min_length=1, max_length=1000)
+
+
+class GuidedLoginRequest(BaseModel):
+    label: str = Field(default="", max_length=200)
+    account_id: str | None = None
 
 
 # ------------------------- 提示词构造 -------------------------
@@ -3020,46 +3062,225 @@ def admin_status(_=Depends(auth)):
 # ------------------------- 管理：账号池 -------------------------
 @app.get("/admin/accounts")
 def list_accounts(_=Depends(auth)):
-    return {"accounts": store.list_accounts(), "stats": store.stats()}
+    with ACCOUNT_POOL.cond:
+        routes = {a["id"]: PROXY_POOL.state_for_route(a.get("proxy")) for a in store.accounts}
+        accounts = store.list_accounts()
+        for account in accounts:
+            account["inventory_proxy_status"] = routes.get(account["id"])
+        return {"accounts": accounts, "stats": store.stats()}
+
+
+def _proxy_configurations(proxies: list[AccountProxy]) -> list[dict]:
+    routes = []
+    for proxy in proxies:
+        route = proxy.configuration()
+        if route not in routes:
+            routes.append(route)
+    return routes
+
+
+def _proxy_change_fields(existing: dict, proxy: dict) -> dict:
+    if proxy == (existing.get("proxy") or {}):
+        return {}
+    return dict(proxy=proxy, synced_at=0, last_keepalive=0, checked_at=0,
+                proxy_status={}, ok=None, note="代理已修改，请重新测试")
+
+
+def _invalidate_proxy_session(aid: str):
+    _PROXY_TEST_RECEIPTS.pop(aid, None)
+    getattr(engine, "_last_http_renew", {}).pop(aid, None)
+
+
+@app.get("/admin/proxies")
+def list_proxy_inventory(_=Depends(auth)):
+    with ACCOUNT_POOL.cond:
+        counts = collections.Counter(PROXY_POOL.route_id(a.get("proxy")) for a in store.accounts)
+        return {"proxies": [{**item, "account_count": counts[item["id"]]}
+                            for item in PROXY_POOL.list_public()]}
+
+
+@app.post("/admin/proxies")
+def import_proxy_inventory(req: ProxyPoolImport, _=Depends(auth)):
+    try:
+        added = PROXY_POOL.add(_proxy_configurations(req.proxies))
+    except ProxyPoolError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
+    return {"proxies": added, "count": len(added)}
+
+
+@app.patch("/admin/proxies/{pid}")
+def patch_proxy_inventory(pid: str, req: ProxyPoolPatch, _=Depends(auth)):
+    with ACCOUNT_POOL.cond:
+        try:
+            return PROXY_POOL.update(pid, enabled=req.enabled, name=req.name)
+        except ProxyPoolError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from None
+
+
+@app.delete("/admin/proxies/{pid}")
+def delete_proxy_inventory(pid: str, _=Depends(auth)):
+    with ACCOUNT_POOL.cond:
+        if any(PROXY_POOL.route_id(a.get("proxy")) == pid for a in store.accounts):
+            raise HTTPException(409, "仍有账号使用此代理，无法删除")
+        if not PROXY_POOL.delete(pid):
+            raise HTTPException(404, "代理已不存在，请刷新列表")
+    return {"deleted": True, "id": pid}
+
+
+@app.post("/admin/proxies/{pid}/test")
+def test_proxy_inventory(pid: str, _=Depends(auth)):
+    try:
+        return PROXY_POOL.test(pid)
+    except ProxyPoolError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
+
+
+@app.post("/admin/proxies/{pid}/assign")
+def bind_inventory_proxy(pid: str, req: ProxyPoolBinding, _=Depends(auth)):
+    if len(set(req.account_ids)) != len(req.account_ids):
+        raise HTTPException(400, "账号 ID 不能重复")
+    with ACCOUNT_POOL.cond:
+        entry = PROXY_POOL.get(pid)
+        if entry is None:
+            raise HTTPException(404, "代理已不存在，请刷新列表")
+        if not entry["enabled"] or entry["status"] != "healthy":
+            raise HTTPException(409, "代理检测通过后才能分配")
+        accounts = [store.get_account(aid) for aid in req.account_ids]
+        if any(account is None for account in accounts):
+            raise HTTPException(404, "账号不存在")
+        if ACCOUNT_POOL.busy_accounts.intersection(req.account_ids):
+            raise HTTPException(409, "部分账号正在执行任务或检测，请稍后再修改代理")
+        changes = {a["id"]: _proxy_change_fields(a, entry["proxy"]) for a in accounts}
+        changes = {aid: fields for aid, fields in changes.items() if fields}
+        if not store.update_proxy_assignments(changes):
+            raise HTTPException(409, "账号列表已修改，请刷新后重试")
+        for aid in changes:
+            _invalidate_proxy_session(aid)
+        return {"count": len(accounts), "changed": len(changes)}
+
+
+def _require_local_browser_request(request: Request):
+    # Launching a desktop application is restricted to a directly connected local UI.
+    local_hosts = {"127.0.0.1", "localhost", "::1"}
+    if not request.client or request.client.host not in local_hosts or request.url.hostname not in local_hosts:
+        raise HTTPException(403, "请在运行本程序的电脑上打开管理页面，才能使用浏览器登录")
+
+
+NEW_ACCOUNT_LABEL = "新账号"
+
+
+@app.post("/admin/guided-login/start")
+def start_guided_login(req: GuidedLoginRequest, request: Request, _=Depends(auth)):
+    _require_local_browser_request(request)
+    label, proxy = req.label.strip(), None
+    if req.account_id is not None:
+        with ACCOUNT_POOL.cond:
+            account = store.get_account(req.account_id)
+            if account is None:
+                raise HTTPException(404, "账号不存在")
+            label = account.get("label") or account["id"]
+            proxy = copy.deepcopy(account.get("proxy") or None)
+            if PROXY_POOL.state_for_route(proxy) in ("disabled", "quarantined"):
+                raise HTTPException(409, ACCOUNT_POOL.ROUTE_ERROR)
+    try:
+        return GUIDED_LOGIN.start(label or NEW_ACCOUNT_LABEL, req.account_id, proxy)
+    except GuidedLoginError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
+
+
+@app.get("/admin/guided-login/status/{session_id}")
+def guided_login_status(session_id: str, request: Request, _=Depends(auth)):
+    _require_local_browser_request(request)
+    try:
+        return GUIDED_LOGIN.status(session_id)
+    except GuidedLoginError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
+
+
+@app.post("/admin/guided-login/save/{session_id}")
+def save_guided_login(session_id: str, request: Request, _=Depends(auth)):
+    """用户在打开的窗口中登录后，把该窗口的登录存入账号，然后关闭窗口。"""
+    _require_local_browser_request(request)
+    try:
+        session = GUIDED_LOGIN.status(session_id)
+        cookies, expires = GUIDED_LOGIN.read_cookies(session_id)
+        # 未登录的访客没有 hatch_sess
+        if not cookies.get("hatch_sess"):
+            raise HTTPException(409, "尚未检测到登录，请先在打开的窗口中登录 muse.ai")
+        known = {a["id"] for a in store.accounts}
+        if session["account_id"]:
+            aid = update_cookies(session["account_id"], {"cookies": cookies, "expires": expires})["id"]
+        else:
+            label = "" if session["label"] == NEW_ACCOUNT_LABEL else session["label"]
+            aid = add_account(AccountRequest(label=label, cookies=cookies, expires=expires))["added"][0]["id"]
+        session = GUIDED_LOGIN.finish(session_id, aid)
+    except GuidedLoginError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
+    return {"ok": True, "account_id": aid, "label": store.get_account(aid)["label"],
+            "created": aid not in known, "session": session}
+
+
+@app.post("/admin/guided-login/cancel/{session_id}")
+def cancel_guided_login(session_id: str, request: Request, _=Depends(auth)):
+    _require_local_browser_request(request)
+    try:
+        return GUIDED_LOGIN.cancel(session_id)
+    except GuidedLoginError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
 
 
 @app.post("/admin/accounts")
 def add_account(req: AccountRequest, _=Depends(auth)):
-    proxy = req.proxy.configuration() if req.proxy else None
+    if req.proxy is not None and req.proxies:
+        raise HTTPException(400, "请使用单个代理或代理列表，不能同时提交")
+    routes = _proxy_configurations(req.proxies or ([req.proxy] if req.proxy else []))
     added: list[dict] = []
     seen: list[dict] = []          # 本次导入的所有 cookie，用来检查核心项是否齐全
 
-    def save(cookies: dict, label: str, exps: dict | None = None) -> dict:
-        """同一个登录会话再次导入时更新原账号，不再多出一行重复账号。"""
-        owner = store.session_owner(cookies, besides="")
-        if not owner:
-            return store.add_account(cookies, label, cookies_exp=exps)
-        return store.update_account(owner["id"], cookies=cookies, cookies_exp=exps or None, label=label or None)
-
-    if req.batch:
-        for label, cookies in parse_batch(req.batch):
-            acc = save(cookies, label)
-            seen.append(cookies)
-            added.append({"id": acc["id"], "label": acc["label"],
-                          "cookie_count": len(cookies),
-                          "expires_at": acc.get("expires_at")})
-
+    entries = [(label, cookies, None) for label, cookies in parse_batch(req.batch or "")]
     cookies = dict(req.cookies)
     if req.cookie_header:
         cookies.update(parse_cookie_text(req.cookie_header))
     if cookies:
-        acc = save(cookies, req.label, req.expires)
-        seen.append(cookies)
-        added.append({"id": acc["id"], "label": acc["label"],
-                      "cookie_count": len(cookies),
-                      "expires_at": acc.get("expires_at")})
+        entries.append((req.label, cookies, req.expires))
 
-    if not added:
+    if not entries:
         raise HTTPException(400, "未解析到任何 cookie，请检查格式")
 
-    if proxy:
-        for account in added:
-            store.update_account(account["id"], proxy=proxy)
+    with ACCOUNT_POOL.cond:
+        # Validate existing session leases before writing any of this batch.
+        for _, cookies, _ in entries:
+            owner = store.session_owner(cookies, besides="")
+            if owner and owner["id"] in ACCOUNT_POOL.busy_accounts:
+                raise HTTPException(409, "账号正在执行任务或检测，请稍后再导入")
+
+        session_routes: dict[str, dict] = {}
+        next_route = 0
+        for label, cookies, exps in entries:
+            owner = store.session_owner(cookies, besides="")
+            session = cookies.get("hatch_sess")
+            route = None
+            if routes:
+                if session and session in session_routes:
+                    route = session_routes[session]
+                else:
+                    route = routes[next_route % len(routes)]
+                    next_route += 1
+                    if session:
+                        session_routes[session] = route
+            if owner:
+                changes = dict(cookies=cookies, cookies_exp=exps or None, label=label or None)
+                route_changes = _proxy_change_fields(owner, route) if route else {}
+                changes.update(route_changes)
+                acc = store.update_account(owner["id"], **changes)
+                if route_changes:
+                    _invalidate_proxy_session(owner["id"])
+            else:
+                acc = store.add_account(cookies, label, cookies_exp=exps, proxy=route)
+            seen.append(cookies)
+            added.append({"id": acc["id"], "label": acc["label"],
+                          "cookie_count": len(cookies), "expires_at": acc.get("expires_at"),
+                          "proxy": store.public_account(acc)["proxy"]})
 
     # 只要有一个账号把核心 cookie 凑齐就算通过（批量时按整体判断）
     missing = [n for n in ESSENTIAL_COOKIES
@@ -3068,6 +3289,37 @@ def add_account(req: AccountRequest, _=Depends(auth)):
             "essential_missing": missing,
             "warning": (f"缺少核心 cookie：{', '.join(missing)}，该账号可能无法生成"
                         if missing else "")}
+
+
+@app.post("/admin/accounts/proxies/assign")
+def assign_account_proxies(req: ProxyAssignmentRequest, _=Depends(auth)):
+    routes = _proxy_configurations(req.proxies)
+    if len(set(req.account_ids)) != len(req.account_ids):
+        raise HTTPException(400, "账号 ID 不能重复")
+    if req.mode == "rotate" and len(routes) < 2:
+        raise HTTPException(400, "切换代理至少需要两个不同的代理")
+    with ACCOUNT_POOL.cond:
+        accounts = [store.get_account(aid) for aid in req.account_ids]
+        if any(account is None for account in accounts):
+            raise HTTPException(404, "部分账号不存在，请刷新账号列表")
+        if ACCOUNT_POOL.busy_accounts.intersection(req.account_ids):
+            raise HTTPException(409, "部分账号正在执行任务或检测，请稍后再修改代理")
+        changes = {}
+        for index, account in enumerate(accounts):
+            current = account.get("proxy") or {}
+            if req.mode == "rotate" and current in routes:
+                route = routes[(routes.index(current) + 1) % len(routes)]
+            else:
+                route = routes[index % len(routes)]
+            route_changes = _proxy_change_fields(account, route)
+            if route_changes:
+                changes[account["id"]] = route_changes
+        if not store.update_proxy_assignments(changes):
+            raise HTTPException(409, "账号列表已修改，请刷新后重试")
+        for aid in changes:
+            _invalidate_proxy_session(aid)
+        return {"count": len(accounts), "changed": len(changes),
+                "accounts": [store.public_account(account) for account in accounts]}
 
 
 # One short-lived receipt per account; credentials are represented only by a hash.
@@ -3092,10 +3344,9 @@ def patch_account(aid: str, req: AccountPatch, _=Depends(auth)):
             if aid in ACCOUNT_POOL.busy_accounts:
                 raise HTTPException(409, "账号正在执行任务或检测，请稍后再修改代理")
             proxy = req.proxy.configuration(existing.get("proxy")) if req.proxy else {}
-            if proxy != (existing.get("proxy") or {}):
-                changes.update(proxy=proxy, synced_at=0, last_keepalive=0,
-                               checked_at=0, proxy_status={}, ok=None,
-                               note="代理已修改，请重新测试")
+            proxy_changes = _proxy_change_fields(existing, proxy)
+            if proxy_changes:
+                changes.update(proxy_changes)
                 if store.is_region_video_reason(str(existing.get("video_cooldown_reason") or "")):
                     changes.update(video_cooldown_until=0, video_cooldown_reason="",
                                    video_cooldown_cleared_at=int(time.time()))
@@ -3171,10 +3422,12 @@ def test_account_proxy(aid: str, req: ProxyTestRequest | None = None, _=Depends(
 
 @app.delete("/admin/accounts/{aid}")
 def del_account(aid: str, _=Depends(auth)):
-    ok = store.delete_account(aid)
-    if not ok:
-        raise HTTPException(404, "账号不存在")
     with ACCOUNT_POOL.cond:
+        if aid in ACCOUNT_POOL.busy_accounts:
+            raise HTTPException(409, "账号正在执行任务或检测，请稍后再试")
+        ok = store.delete_account(aid)
+        if not ok:
+            raise HTTPException(404, "账号不存在")
         _PROXY_TEST_RECEIPTS.pop(aid, None)
     return {"deleted": True, "id": aid}
 
@@ -3239,17 +3492,19 @@ def update_cookies(aid: str, payload: dict = Body(...), _=Depends(auth)):
         raise HTTPException(400, "未解析到 cookie")
     exp = {k: int(v) for k, v in (payload.get("expires") or {}).items()
            if _pos(v)}
-    owner = store.session_owner(cookies, besides=aid)
-    if owner:
-        raise HTTPException(409, f"这份 cookie 属于账号 {owner['label']}，请在登录了本账号的浏览器中重新导出")
-    # 补入的是「全新会话」的 cookie，有效期估算锚点必须重置到当下，
-    # 否则会沿用旧会话的锚点，把剩余天数算少。
-    acc = store.update_account(aid, cookies=cookies, ok=None,
-                               note="已更新 cookie",
-                               expiry_anchor=int(time.time()),
-                               cookies_exp=exp or None)
-    if not acc:
-        raise HTTPException(404, "账号不存在")
+    with ACCOUNT_POOL.cond:
+        if aid in ACCOUNT_POOL.busy_accounts:
+            raise HTTPException(409, "账号正在执行任务或检测，请稍后再试")
+        owner = store.session_owner(cookies, besides=aid)
+        if owner:
+            raise HTTPException(409, f"这份 cookie 属于账号 {owner['label']}，请在登录了本账号的浏览器中重新导出")
+        # A replacement session starts a new expiry estimate.
+        acc = store.update_account(aid, cookies=cookies, ok=None,
+                                   note="已更新 cookie", expiry_anchor=int(time.time()),
+                                   cookies_exp=exp or None)
+        if not acc:
+            raise HTTPException(404, "账号不存在")
+        _invalidate_proxy_session(aid)
     return {"ok": True, "id": aid, "cookie_count": len(cookies),
             "expires_at": acc.get("expires_at")}
 
@@ -3845,6 +4100,7 @@ REPO_URL = f"https://github.com/{REPO_SLUG}"
 MANAGED_DEPLOYMENT = os.environ.get("MUSE2API_MANAGED_DEPLOYMENT", "0") == "1"
 TRACKED_REPO_PATHS = [
     "app.py", "engine.py", "store.py", "cdp.py", "config.py", "proxy.py",
+    "sqlite_store.py", "proxy_pool.py", "guided_login.py",
     "noise_client.py", "noise_protocol.py", "quota_http.py", "muse_replies.py",
     "chat_protocol.py", "chat_formats.py", "json_schema.py", "mcp_server.py",
     "generation_timing.py", "thumbnails.py", "GENERATION_QUEUE.md", "VERSION_REPORTING.md",
@@ -4180,17 +4436,47 @@ async def admin_repo_push(payload: dict = Body(default={}), _=Depends(auth)):
     return await asyncio.to_thread(_do_push)
 
 
+async def _proxy_health_loop():
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await asyncio.to_thread(PROXY_POOL.sweep_due)
+        except Exception as exc:
+            log.warning("Proxy health sweep failed: %s", type(exc).__name__)
+
+
+async def _guided_login_cleanup_loop():
+    while True:
+        await asyncio.sleep(1)
+        if not GUIDED_LOGIN.has_sessions():
+            continue
+        try:
+            await asyncio.to_thread(GUIDED_LOGIN.expire)
+        except Exception as exc:
+            log.warning("Guided login cleanup failed: %s", type(exc).__name__)
+
+
 @app.on_event("startup")
 async def _startup():
+    global GUIDED_LOGIN
+    GUIDED_LOGIN = GuidedLoginManager(CFG, start_reaper=False)
     for task in list(store.tasks.values()):
         if task.get("kind") in ("image", "video") and task.get("status") in ("queued", "processing"):
             store.update_task(task["id"], status="failed", error="服务重启中断了任务，请重新提交")
     if _seed_overload_from_tasks(store.list_tasks(200)):
         log.warning("【并行生成】最近的任务遇到过 muse.ai 过载，视频将先按并行模式生成")
     _init_api_key()
-    asyncio.create_task(_keepalive_loop())
+    app.state.maintenance_tasks = [asyncio.create_task(loop()) for loop in
+                                   (_keepalive_loop, _proxy_health_loop, _guided_login_cleanup_loop)]
 
 
 @app.on_event("shutdown")
-def _shutdown():
-    engine.stop()
+async def _shutdown():
+    tasks = getattr(app.state, "maintenance_tasks", [])
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    try:
+        await asyncio.to_thread(GUIDED_LOGIN.close)
+    finally:
+        await asyncio.to_thread(engine.stop)

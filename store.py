@@ -1,4 +1,4 @@
-"""账号池与任务存储（JSON 落盘，原子写）。"""
+"""账号池与任务存储（JSON / SQLite）。"""
 from __future__ import annotations
 
 import datetime as _dt
@@ -14,6 +14,7 @@ import uuid
 
 import muse_replies
 from proxy import public_proxy
+from sqlite_store import SQLiteStorage
 
 _LOCK = threading.RLock()
 log = logging.getLogger("muse2api")
@@ -214,7 +215,17 @@ class Store:
     def __init__(self, cfg):
         self.cfg = cfg
         self._last_task_disk_write = 0.0
-        self.accounts: list[dict] = _read(cfg.accounts_file, [])
+        self._dirty_tasks: set[str] = set()
+        backend = getattr(cfg, "storage_backend", "json")
+        self._sqlite = None
+        if backend == "sqlite":
+            self._sqlite = SQLiteStorage(cfg.sqlite_file, cfg.accounts_file, cfg.tasks_file)
+            self.accounts, self.tasks = self._sqlite.load()
+        elif backend == "json":
+            self.accounts = _read(cfg.accounts_file, [])
+            self.tasks = _read(cfg.tasks_file, {})
+        else:
+            raise ValueError("storage backend must be json or sqlite")
         for a in self.accounts:
             ck, ce = clean_auth_cookies(a.get("cookies"), a.get("cookies_exp"))
             a["cookies"] = ck
@@ -222,12 +233,50 @@ class Store:
             if _is_pos(ce.get("hatch_vml")) or _is_pos(ce.get("hatch_sess")):
                 a["expires_at"] = account_expiry(
                     ce, a.get("expiry_anchor") or a.get("created_at"))
-        self.tasks: dict[str, dict] = _read(cfg.tasks_file, {})
         self.seed_video_history_from_tasks()
+
+    def _save_accounts(self, *, added=(), updated=(), deleted=()):
+        new = {a["id"]: a for a in added}
+        changes = {a["id"]: a for a in updated}
+        removed = set(deleted)
+        if self._sqlite is None:
+            snapshot = [changes.get(a["id"], a) for a in self.accounts if a["id"] not in removed]
+            snapshot.extend(new.values())
+            _write(self.cfg.accounts_file, snapshot)
+        else:
+            self._sqlite.save_accounts(new, changes, removed)
+        # Preserve references held by account selection and keepalive callers.
+        for a in self.accounts:
+            if a["id"] in changes:
+                a.update(changes[a["id"]])
+        if removed:
+            self.accounts = [a for a in self.accounts if a["id"] not in removed]
+        self.accounts.extend(new.values())
+
+    def _save_tasks(self, *, added=None, updated=None, deleted=()):
+        new = added or {}
+        changes = updated or {}
+        removed = set(deleted)
+        if self._sqlite is None:
+            snapshot = {tid: t for tid, t in self.tasks.items() if tid not in removed}
+            snapshot.update(new)
+            snapshot.update(changes)
+            _write(self.cfg.tasks_file, snapshot, durable=False)
+        else:
+            pending = {tid: self.tasks[tid] for tid in self._dirty_tasks
+                       if tid in self.tasks and tid not in removed}
+            pending.update(changes)
+            self._sqlite.save_tasks(new, pending, removed)
+        for tid, t in changes.items():
+            self.tasks[tid].update(t)
+        self.tasks.update(new)
+        for tid in removed:
+            self.tasks.pop(tid, None)
+        self._dirty_tasks.clear()
 
     # ---------- 账号 ----------
     def add_account(self, cookies: dict, label: str = "",
-                    cookies_exp: dict | None = None) -> dict:
+                    cookies_exp: dict | None = None, proxy: dict | None = None) -> dict:
         with _LOCK:
             aid = uuid.uuid4().hex[:12]
             ck, exp = clean_auth_cookies(cookies, cookies_exp)
@@ -238,9 +287,23 @@ class Store:
                    "enabled": True, "created_at": now,
                    "last_used": None, "last_keepalive": None, "use_count": 0,
                    "ok": None, "note": "", "synced_at": None}
-            self.accounts.append(acc)
-            _write(self.cfg.accounts_file, self.accounts)
+            if proxy:
+                acc["proxy"] = dict(proxy)
+            self._save_accounts(added=[acc])
             return acc
+
+    def update_proxy_assignments(self, changes: dict[str, dict]) -> bool:
+        """Persist route changes together before modifying live records."""
+        with _LOCK:
+            if not changes.keys() <= {a["id"] for a in self.accounts}:
+                return False
+            if any(fields.get("id", aid) != aid for aid, fields in changes.items()):
+                raise ValueError("Account IDs are immutable")
+            if changes:
+                updated = [{**a, **changes[a["id"]]} for a in self.accounts
+                           if a["id"] in changes]
+                self._save_accounts(updated=updated)
+            return True
 
     @staticmethod
     def public_account(account: dict) -> dict:
@@ -289,10 +352,10 @@ class Store:
 
     def delete_account(self, aid: str) -> bool:
         with _LOCK:
-            n = len(self.accounts)
-            self.accounts = [a for a in self.accounts if a["id"] != aid]
-            _write(self.cfg.accounts_file, self.accounts)
-            return len(self.accounts) != n
+            found = any(a["id"] == aid for a in self.accounts)
+            if found:
+                self._save_accounts(deleted=[aid])
+            return found
 
     VIDEO_WINDOW_SEC = 86400
     VIDEO_WEEKLY_COOLDOWN_SEC = 7 * 86400  # 命中过去/最近 7 天视频额度上限时冷却 7 天
@@ -404,6 +467,7 @@ class Store:
             now = int(time.time())
             for a in self.accounts:
                 if a["id"] == aid:
+                    a = dict(a)
                     vts = self._prune_video_ts(a, now)
                     vts.append(now)
                     a["video_timestamps"] = vts
@@ -411,8 +475,8 @@ class Store:
                     a["video_cooldown_reason"] = ""
                     a["video_quota_streak"] = 0
                     a["video_timeout_streak"] = 0
+                    self._save_accounts(updated=[a])
                     break
-            _write(self.cfg.accounts_file, self.accounts)
             return now
 
     def mark_video_cooldown(self, aid: str, reason: str, mode: str = "quota") -> int:
@@ -422,6 +486,7 @@ class Store:
             for a in self.accounts:
                 if a["id"] != aid:
                     continue
+                a = dict(a)
                 vts = self._prune_video_ts(a, now)
                 a["video_timestamps"] = vts
                 rolling_wake = (min(vts) + self.VIDEO_WINDOW_SEC + self.VIDEO_QUOTA_BUFFER_SEC) if vts else 0
@@ -473,8 +538,8 @@ class Store:
                 a["ok"] = True
                 a["note"] = f"⏳ 视频{tag}至 {wake_str}（24h已出 {len(vts)} 条）: {(reason or '')[:140]}"
                 a["checked_at"] = now
+                self._save_accounts(updated=[a])
                 break
-            _write(self.cfg.accounts_file, self.accounts)
             return int(until)
 
     def clear_video_cooldown(self, aid: str) -> bool:
@@ -483,6 +548,7 @@ class Store:
             changed = False
             for a in self.accounts:
                 if a["id"] == aid:
+                    a = dict(a)
                     a["video_cooldown_until"] = 0
                     a["video_cooldown_reason"] = ""
                     a["video_quota_streak"] = 0
@@ -493,7 +559,7 @@ class Store:
                     changed = True
                     break
             if changed:
-                _write(self.cfg.accounts_file, self.accounts)
+                self._save_accounts(updated=[a])
             return changed
 
     def seed_video_history_from_tasks(self):
@@ -524,8 +590,10 @@ class Store:
                 if prev is None or ts > int(prev.get("video_completed_at") or prev.get("updated_at") or prev.get("created_at") or 0):
                     by_acc_latest[aid] = t
 
-            changed = False
-            for a in self.accounts:
+            updated = []
+            for original in self.accounts:
+                a = dict(original)
+                changed = False
                 aid = a["id"]
                 existing = self._prune_video_ts(a, now)
                 # Match each success once. Older versions also seeded created_at.
@@ -601,8 +669,10 @@ class Store:
                             wake_str = self.format_cooldown_wake(int(until), now)
                             a["note"] = f"⏳ 视频7天额度冷却至 {wake_str}（24h已出 {len(merged)} 条）: {saved_reason[:130]}"
                             changed = True
-            if changed:
-                _write(self.cfg.accounts_file, self.accounts)
+                if changed:
+                    updated.append(a)
+            if updated:
+                self._save_accounts(updated=updated)
 
     @staticmethod
     def _account_proxy_key(acc: dict) -> str:
@@ -651,9 +721,8 @@ class Store:
                             self._sticky_id = preferred_id
                             self._sticky_count = 1
                             if record_use:
-                                a["last_used"] = now
-                                a["use_count"] = a.get("use_count", 0) + 1
-                                _write(self.cfg.accounts_file, self.accounts)
+                                self._save_accounts(updated=[dict(a, last_used=now,
+                                                                  use_count=a.get("use_count", 0) + 1)])
                             return a
                 healthy = [a for a in live if a.get("ok") is not False]
                 candidates = healthy if healthy else live
@@ -677,9 +746,8 @@ class Store:
             self._sticky_id = acc["id"]
             self._sticky_count = 1
             if record_use:
-                acc["last_used"] = now
-                acc["use_count"] = acc.get("use_count", 0) + 1
-                _write(self.cfg.accounts_file, self.accounts)
+                self._save_accounts(updated=[dict(acc, last_used=now,
+                                                  use_count=acc.get("use_count", 0) + 1)])
             return acc
 
     def touch_keepalive(self, aid: str, ok: bool | None = True, note: str = ""):
@@ -688,6 +756,7 @@ class Store:
             now_ts = int(time.time())
             for a in self.accounts:
                 if a["id"] == aid:
+                    a = dict(a)
                     if ok is not None:
                         a["ok"] = ok
                     if ok is True:
@@ -698,16 +767,16 @@ class Store:
                     if note:
                         a["note"] = note[:300]
                     a["checked_at"] = now_ts
-            _write(self.cfg.accounts_file, self.accounts)
+                    self._save_accounts(updated=[a])
+                    break
 
     def mark(self, aid: str, ok: bool, note: str = ""):
         with _LOCK:
             for a in self.accounts:
                 if a["id"] == aid:
-                    a["ok"] = ok
-                    a["note"] = note[:300]
-                    a["checked_at"] = int(time.time())
-            _write(self.cfg.accounts_file, self.accounts)
+                    self._save_accounts(updated=[dict(a, ok=ok, note=note[:300],
+                                                      checked_at=int(time.time()))])
+                    break
 
     def get_account(self, aid: str) -> dict | None:
         with _LOCK:
@@ -736,8 +805,11 @@ class Store:
           - 补入全新会话 cookie（重登）      -> 调用方显式传 expiry_anchor=now 重置。
         """
         with _LOCK:
-            for a in self.accounts:
-                if a["id"] == aid:
+            for original in self.accounts:
+                if original["id"] == aid:
+                    if kw.get("id", aid) not in (None, aid):
+                        raise ValueError("Account IDs are immutable")
+                    a = dict(original)
                     if "cookies" in kw and kw["cookies"] is not None:
                         kw["cookies"], _ = clean_auth_cookies(kw["cookies"], None)
                     if "cookies_exp" in kw and kw["cookies_exp"] is not None:
@@ -753,8 +825,8 @@ class Store:
                             a["expiry_anchor"] = int(time.time())
                         a["expires_at"] = account_expiry(
                             ce, a.get("expiry_anchor") or a.get("created_at"))
-                    _write(self.cfg.accounts_file, self.accounts)
-                    return a
+                    self._save_accounts(updated=[a])
+                    return original
         return None
 
     def stats(self) -> dict:
@@ -784,24 +856,21 @@ class Store:
             t = {"id": tid, "object": "task", "kind": kind, "prompt": prompt,
                  "status": "queued", "created_at": int(time.time()),
                  "updated_at": int(time.time()), "result": None, "error": None}
-            self.tasks[tid] = t
-            self._trim_tasks()
-            _write(self.cfg.tasks_file, self.tasks, durable=False)
+            self._save_tasks(added={tid: t}, deleted=self._tasks_to_trim(additional=1))
             self._last_task_disk_write = time.monotonic()
             return t
 
-    def _trim_tasks(self):
+    def _tasks_to_trim(self, additional: int = 0) -> list[str]:
         """按 cfg.max_tasks 淘汰最旧的已结束任务（0 = 全部保留）。只删记录，不删媒体文件。"""
         limit = int(getattr(self.cfg, "max_tasks", 0) or 0)
-        excess = len(self.tasks) - limit
+        excess = len(self.tasks) + additional - limit
         if limit <= 0 or excess <= 0:
-            return
+            return []
         # 最近 24 小时的记录还要用来恢复视频额度统计。
         cutoff = time.time() - self.VIDEO_WINDOW_SEC
         done = sorted((t.get("created_at") or 0, tid) for tid, t in self.tasks.items()
                       if t.get("status") in ("completed", "failed") and (t.get("created_at") or 0) < cutoff)
-        for _, tid in done[:excess]:
-            del self.tasks[tid]
+        return [tid for _, tid in done[:excess]]
 
     def update_task(self, tid: str, **kw):
         with _LOCK:
@@ -809,19 +878,22 @@ class Store:
             if not t:
                 return None
             old_progress = t.get("progress") or 0
-            t.update(kw)
-            t["updated_at"] = int(time.time())
+            updated = dict(t, **kw)
+            updated["updated_at"] = int(time.time())
             progress_only = bool(kw) and set(kw.keys()) <= {"progress", "queue_elapsed"}
             now_mono = time.monotonic()
-            new_progress = t.get("progress") or 0
+            new_progress = updated.get("progress") or 0
             should_flush = (
                 not progress_only
                 or abs(float(new_progress) - float(old_progress)) >= 10
                 or (now_mono - self._last_task_disk_write) >= 3.0
             )
             if should_flush:
-                _write(self.cfg.tasks_file, self.tasks, durable=False)
+                self._save_tasks(updated={tid: updated})
                 self._last_task_disk_write = now_mono
+            else:
+                t.update(updated)
+                self._dirty_tasks.add(tid)
             return t
 
     def get_task(self, tid: str) -> dict | None:
@@ -837,8 +909,7 @@ class Store:
     def delete_task(self, tid: str) -> bool:
         with _LOCK:
             if tid in self.tasks:
-                del self.tasks[tid]
-                _write(self.cfg.tasks_file, self.tasks, durable=False)
+                self._save_tasks(deleted=[tid])
                 return True
             return False
 
@@ -847,7 +918,6 @@ class Store:
             items = sorted(self.tasks.values(),
                            key=lambda t: t.get("created_at") or 0, reverse=True)
             keep_ids = {t["id"] for t in items[:keep]}
-            removed = len(self.tasks) - len(keep_ids)
-            self.tasks = {k: v for k, v in self.tasks.items() if k in keep_ids}
-            _write(self.cfg.tasks_file, self.tasks, durable=False)
-            return max(0, removed)
+            removed = [tid for tid in self.tasks if tid not in keep_ids]
+            self._save_tasks(deleted=removed)
+            return len(removed)
