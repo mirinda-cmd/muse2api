@@ -1,0 +1,67 @@
+  <!-- ==================== 代理池 ==================== -->
+  <section class="tab" id="tab-proxies">
+    <div class="page-head">
+      <div class="page-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></div>
+      <div>
+        <h1>代理池</h1>
+        <p class="page-sub">管理 HTTP、SOCKS5 代理、连通状态与账号绑定。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-bar">
+        <div class="card-bar-left">
+          <h3 style="margin:0">
+            <svg class="h-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            已保存代理 <span class="tag" id="inventoryCount">0</span>
+          </h3>
+        </div>
+        <div class="card-bar-right">
+          <button type="button" class="ghost" onclick="loadProxyInventory()">刷新</button>
+          <button type="button" onclick="openAddProxies()">添加代理</button>
+        </div>
+      </div>
+
+      <div id="inventoryEmpty" class="inv-empty" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>
+        <b>还没有代理</b>
+        <p class="hint">添加后会自动检测能否连通，通过后就可以分配给账号。</p>
+        <button type="button" onclick="openAddProxies()">添加代理</button>
+      </div>
+
+      <div id="inventoryView">
+        <div class="hint">定期检测仅确认网络连通性；账号会话状态独立检测。</div>
+        <div class="filter-bar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="inventorySearch" autocomplete="off" spellcheck="false" placeholder="搜索地址、用户名、账号…" aria-label="搜索代理" oninput="renderInventory(true)">
+          </div>
+          <select id="inventoryFilter" class="filter-sel" aria-label="按连通状态筛选" onchange="renderInventory(true)">
+            <option value="all">状态：全部</option>
+            <option value="healthy">连接正常</option>
+            <option value="quarantined">已隔离</option>
+            <option value="unchecked">未检测</option>
+            <option value="disabled">已禁用</option>
+          </select>
+          <button type="button" class="ghost mini" id="inventoryReset" onclick="resetInventoryFilters()" hidden>重置</button>
+        </div>
+        <div id="inventoryError" class="dlg-error" role="alert"></div>
+
+        <div class="tblwrap"><table class="inv-table">
+          <thead><tr>
+            <th>名称 / 地址</th><th>连通状态</th><th>延迟</th><th>使用账号</th><th>最后检测</th><th>操作</th>
+          </tr></thead>
+          <tbody id="inventoryBody"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+        </table></div>
+
+        <div class="pager-bar" id="inventoryPager" hidden>
+          <div class="pager-info" id="inventoryPageInfo"></div>
+          <div class="pager-ctrl"><div class="pager-btns">
+            <button type="button" class="pg-btn" id="inventoryPrev" onclick="goInventoryPage(inventoryPage - 1)" aria-label="上一页">‹</button>
+            <span class="pager-btns" id="inventoryPages"></span>
+            <button type="button" class="pg-btn" id="inventoryNext" onclick="goInventoryPage(inventoryPage + 1)" aria-label="下一页">›</button>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>

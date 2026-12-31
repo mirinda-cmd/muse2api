@@ -33,7 +33,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 复制代码与必要目录
-COPY admin.html app.py cdp.py config.py engine.py store.py proxy.py generation_timing.py thumbnails.py version.json ./
+COPY admin.html app.py cdp.py config.py engine.py store.py sqlite_store.py proxy.py proxy_pool.py guided_login.py generation_timing.py thumbnails.py version.json \
+     noise_client.py noise_protocol.py quota_http.py muse_replies.py \
+     chat_protocol.py chat_formats.py json_schema.py mcp_server.py ./
 COPY deploy/ ./deploy/
 COPY extension/ ./extension/
 COPY tools/ ./tools/

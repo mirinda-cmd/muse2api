@@ -14,6 +14,11 @@ services:
       - MUSE2API_KEY=${MUSE2API_KEY:-}
       # 服务对外基准 URL，如 https://your-domain.com（留空则管理前端自动检测当前域名）
       - MUSE2API_PUBLIC_BASE=
+      # 与 Muse 的连接：auto（直连优先）/ noise（只用直连）/ browser（只用 Chromium）
+      - MUSE2API_TRANSPORT=${MUSE2API_TRANSPORT:-auto}
+      - MUSE2API_STORAGE_BACKEND=${MUSE2API_STORAGE_BACKEND:-json}
+      # 在线升级使用的 GitHub 仓库（用户/仓库），留空为上游
+      - MUSE2API_REPOSITORY=${MUSE2API_REPOSITORY:-}
       # 超时配置（秒）
       - MUSE2API_IMAGE_TIMEOUT=240
       - MUSE2API_VIDEO_TIMEOUT=600

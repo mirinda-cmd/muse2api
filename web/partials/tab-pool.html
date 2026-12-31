@@ -70,10 +70,37 @@
           </div>
           <div class="add-acc-actions">
             <button class="primary-lg" onclick="addAccount(false)">导入账号</button>
-            <button class="ghost" onclick="document.getElementById('newCookie').value='';">清空</button>
+            <button class="ghost" onclick="document.getElementById('newCookie').value='';document.getElementById('newProxies').value='';">清空</button>
+            <button type="button" class="secondary" onclick="openGuidedLogin()">用浏览器登录</button>
           </div>
         </div>
       </div>
+      <details class="proxy-auth acc-proxy">
+        <summary>导入时使用代理（可选）</summary>
+        <p class="hint">导入时按顺序循环分配，每个账号固定使用一个代理。</p>
+        <div class="add-acc-grid">
+          <div class="add-acc-cookie">
+            <label for="newProxies">代理列表（每行一个）</label>
+            <textarea id="newProxies" rows="3" autocomplete="off" spellcheck="false" placeholder="192.0.2.7:29999:user:password&#10;http://user:password@proxy.example:8080"></textarea>
+          </div>
+          <div>
+            <label for="accountImportProtocol">未指定协议时使用</label>
+            <select id="accountImportProtocol">
+              <option value="http">HTTP</option>
+              <option value="socks5h" selected>SOCKS5</option>
+            </select>
+            <p class="hint">粘贴 host:port:user:password 或 host:port 后选择 HTTP 或 SOCKS5；完整链接保留原协议。</p>
+          </div>
+        </div>
+        <div class="acc-proxy-all" role="group" aria-labelledby="accProxyAll">
+          <b id="accProxyAll">修改现有账号的代理</b>
+          <p class="hint">以下按钮会用上面的列表修改所有已启用账号，修改前会再次确认。</p>
+          <div class="add-acc-actions">
+            <button type="button" class="secondary" onclick="assignAccountProxies('assign')">分配给所有已启用账号</button>
+            <button type="button" class="ghost" onclick="assignAccountProxies('rotate')">所有已启用账号切换到下一个代理</button>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="card">
@@ -90,6 +117,19 @@
         </div>
       </div>
       <div class="hint" data-i18n="keepalive-hint">系统已开启<b>后台每 15 分钟双层静默保活（48h VM 续租 + One-Tap 30d/90d 自动免密续签）</b>与<b>多账号公平轮转（LRU）</b>；「测试」会真实打开 muse.ai 验证会话。</div>
+      <div class="filter-bar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="accountSearch" placeholder="搜索账号、ID 或代理…" aria-label="搜索账号、ID 或代理…" oninput="renderAccountPage(true)">
+        </div>
+        <select id="accountFilter" class="filter-sel" onchange="renderAccountPage(true)" aria-label="按状态筛选">
+          <option value="all">状态：全部</option>
+          <option value="verified">已验证</option>
+          <option value="unchecked">未检测</option>
+          <option value="unavailable">不可用</option>
+          <option value="disabled">已禁用</option>
+        </select>
+      </div>
       <div class="tblwrap"><table>
         <thead><tr>
           <th>标签</th><th>账号 ID</th><th>状态</th><th>有效期</th><th>额度</th><th data-i18n="col-enabled">启用</th><th>Cookie</th>
@@ -97,5 +137,12 @@
         </tr></thead>
         <tbody id="poolBody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
       </table></div>
+      <div class="pager-bar" id="accountPager" style="display:none">
+        <div class="pager-info" id="accountPageInfo" aria-live="polite"></div>
+        <div class="pager-btns">
+          <button type="button" class="pg-btn" id="accountPrev" onclick="changeAccountPage(-1)" aria-label="上一页">‹</button>
+          <button type="button" class="pg-btn" id="accountNext" onclick="changeAccountPage(1)" aria-label="下一页">›</button>
+        </div>
+      </div>
     </div>
   </section>

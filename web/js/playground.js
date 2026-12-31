@@ -16,7 +16,7 @@ async function runImage(){
     while (r.status !== 'completed') {
       if (Date.now() >= deadline) throw new Error('等待超过 15 分钟，请在任务记录查看结果，勿重复提交');
       if (r.status === 'failed') throw new Error(r.error || '图片生成失败');
-      box.textContent = `任务 ${taskId} · ${r.status} · 已等待 ${Math.floor((Date.now()-t0)/1000)} 秒`;
+      box.textContent = `任务 ${taskId} · ${taskStatusText(r.status)} · 已等待 ${Math.floor((Date.now()-t0)/1000)} 秒`;
       await new Promise(resolve => setTimeout(resolve, 3000));
       try {
         r = await api('/v1/images/tasks/' + encodeURIComponent(taskId));
@@ -63,7 +63,7 @@ async function runVideo(){
         box.innerHTML = `<b style="color:var(--bad)">✗ 生成失败</b><pre class="out">${esc(s.error||'')}</pre>`;
         btn.disabled = false; btn.textContent = '开始生成视频';
       }else{
-        box.innerHTML = `<span class="spin"></span>任务 ${esc(s.status)} · 已等待 ${el}s（视频通常 60–120 秒）…`;
+        box.innerHTML = `<span class="spin"></span>任务 ${esc(taskStatusText(s.status))} · 已等待 ${el}s（视频通常 60–120 秒）…`;
         setTimeout(tick, 4000);
       }
     };

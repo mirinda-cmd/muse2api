@@ -3,8 +3,8 @@
  * 新增中文文案时，请在 I18N_EN（整句）或 I18N_EN_PATTERNS（含变量）里补上英文。 */
 const LANG_STORE = 'muse2api_lang';
 const LANG = (() => {
-  try { const v = localStorage.getItem(LANG_STORE); if (v === 'zh' || v === 'en') return v; } catch (e) {}
-  return /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+  try { const v = localStorage.getItem(LANG_STORE); if (['zh', 'en', 'vi'].includes(v)) return v; } catch (e) {}
+  return /^(zh|vi)\b/i.exec(navigator.language || '')?.[1].toLowerCase() || 'en';
 })();
 function setLang(v){
   try { localStorage.setItem(LANG_STORE, v); } catch (e) {}
@@ -12,6 +12,53 @@ function setLang(v){
 }
 /* 整句：中文 → 英文 */
 const I18N_EN = {
+  "与 Muse 的连接": "Connection to Muse",
+  "直连省去浏览器，启动快、占内存少；只有在提示词还没发出时失败，才会改用 Chromium 重试。": "A direct connection needs no browser: faster start, less memory. Chromium takes over only when the direct connection fails before the prompt was sent.",
+  "当前通道": "Current route",
+  "本次启动以来的任务": "Jobs since start",
+  "最近一次改用浏览器": "Last switch to the browser",
+  "账号与槽位": "Accounts and slots",
+  "缺少 cryptography 依赖，直连不可用。请执行 pip install -r requirements.txt 后重启。": "The cryptography package is missing, so the direct connection is off. Run pip install -r requirements.txt and restart.",
+  "全部通过 Chromium 浏览器": "Everything goes through Chromium",
+  "直连 Muse，不启动浏览器": "Direct to Muse, no browser started",
+  "运行设置": "Live settings",
+  "保存后立即生效，不用重启；进行中的任务不受影响。": "Applies as soon as you save, without a restart. Running jobs are not affected.",
+  "自动（直连优先）": "Automatic (direct first)",
+  "只用直连": "Direct only",
+  "只用浏览器": "Browser only",
+  "并发任务数": "Concurrent jobs",
+  "生图时限（秒）": "Image time limit (s)",
+  "视频时限（秒）": "Video time limit (s)",
+  "对话时限（秒）": "Chat time limit (s)",
+  "服务过载重试次数": "Retries when Muse is overloaded",
+  "媒体保留天数（0 为永久）": "Keep media for days (0 = forever)",
+  "任务记录上限（0 为不限）": "Task history limit (0 = unlimited)",
+  "Muse 过载时用两个账号同时生成视频": "Use two accounts for a video while Muse is overloaded",
+  "对话附带思考过程": "Include reasoning in chats",
+  "工具调用（实验性）": "Tool calling (experimental)",
+  "估算 token 用量": "Estimate token usage",
+  "已禁用的账号也保活": "Keep disabled accounts alive too",
+  "保存设置": "Save settings",
+  "恢复默认": "Restore defaults",
+  "没有改动": "Nothing changed",
+  "设置已保存并生效": "Settings saved and applied",
+  "已恢复默认": "Defaults restored",
+  "把这里改过的设置全部恢复为环境变量里的值？": "Restore every setting changed here to its environment value?",
+  "JSON 结构化输出": "Structured JSON output",
+  "Claude Code / Cursor 等智能体的生图、生视频工具": "Image and video tools for agents such as Claude Code or Cursor",
+  "⚠️ 实验性": "⚠️ Experimental",
+  "6. MCP（给 Claude Code、Cursor 等智能体）": "6. MCP (for Claude Code, Cursor and other agents)",
+  "# 支持 HTTP 的客户端，以 Claude Code 为例": "# Clients that support HTTP, for example Claude Code",
+  "# 只支持 stdio 的客户端：命令 python mcp_server.py，环境变量 MUSE2API_URL、MUSE2API_KEY": "# stdio-only clients: run python mcp_server.py with MUSE2API_URL and MUSE2API_KEY set",
+  "查看 / 修改运行设置": "Read / change live settings",
+  "/api/session 未返回 vm_id": "/api/session returned no vm_id",
+  "/api/hatch/token 未返回有效 token": "/api/hatch/token returned no valid token",
+  "Muse 工作区 VM 未响应 /health": "The Muse workspace VM did not answer /health",
+  "提示词未被 Muse 接收": "Muse did not accept the prompt",
+  "该账号的 Muse 工作区 VM 已被停用，无法生成或对话": "This account's Muse workspace VM was disabled; it cannot chat or generate",
+  "Muse 已结束本轮，但没有返回任何内容": "Muse ended the turn without returning anything",
+  "Muse 已结束本轮，但没有返回任何文字": "Muse ended the turn without returning any text",
+  "工具调用": "tool-call",
   "排队与生成时限": "Queue and generation timeouts",
   "排队不占用生成时限。任务获得并发槽位和账号后开始计算生成时间；重试时等待账号也不计入。": "Queue time does not consume the generation budget. Execution starts after acquiring a slot and account; retry account waits are excluded too.",
   "独立排队时限（秒，0 为不限）": "Separate queue timeout (seconds; 0 = unlimited)",
@@ -23,6 +70,10 @@ const I18N_EN = {
   "代理配置已保存，账号浏览器状态待测试": "Proxy saved; account browser status still needs testing",
   "代理地址或完整链接": "Proxy address or full URL",
   "可直接粘贴包含用户名和密码的 HTTP、SOCKS5 或 SOCKS5h 链接，立即测试，无需先保存。": "Paste an HTTP, SOCKS5 or SOCKS5h URL including credentials and test it immediately, without saving.",
+  "也可直接粘贴 IP:端口:用户名:密码，按 SOCKS5 处理；HTTP 代理请在最前面加 http://。": "You can also paste IP:port:user:password as is. It is treated as SOCKS5; put http:// in front for an HTTP proxy.",
+  "出口 IP 固定：已确认": "Fixed egress IP: confirmed",
+  "出口 IP 固定：未通过": "Fixed egress IP: failed",
+  "两行使用同一个 Muse 账号，不会增加额度。请在登录了正确账号的浏览器中重新导出 Cookie，再点「更新Cookie」": "Both rows use the same Muse account, so this adds no quota. Export the cookies again from a browser signed in to the right account, then use \"Update cookies\"",
   "手动填写认证信息（可选）": "Enter credentials manually (optional)",
   "测试连通性": "Test connection",
   "请输入代理链接": "Enter a proxy URL",
@@ -251,7 +302,7 @@ const I18N_EN = {
   "# 生图": "# Image generation",
   "# 生视频（走原生接口，因为是异步任务）": "# Video generation (uses the native endpoint because it is asynchronous)",
   "\"小猫走动\"": "\"A kitten walking\"",
-  "6. 管理接口": "6. Admin API",
+  "7. 管理接口": "7. Admin API",
   "方法": "Method",
   "路径": "Path",
   "说明": "Description",
@@ -264,8 +315,8 @@ const I18N_EN = {
   "更新该账号 cookie": "Update this account's cookies",
   "媒体库列表": "Media library list",
   "批量删除媒体文件": "Delete media files in batch",
-  "7. 鉴权": "7. Authentication",
-  "8. 接入各类客户端 / 智能体": "8. Connecting clients / agents",
+  "8. 鉴权": "8. Authentication",
+  "9. 接入各类客户端 / 智能体": "9. Connecting clients / agents",
   "凡是支持「自定义 OpenAI 兼容端点」的客户端，都只填三个值就能用：": "Any client that supports a \"custom OpenAI-compatible endpoint\" works with just three values:",
   "配置项": "Setting",
   "填什么": "Value",
@@ -497,15 +548,28 @@ const I18N_EN_HTML = {
   "models-hint": "\n        These three are the real capabilities of the Muse family: <b>Muse Spark</b> (language / code), <b>Muse Image</b> (images),\n        <b>Muse Video</b> (videos). The muse.ai web app is an auto-routing agent with no model picker in the UI,\n        so the <code>model</code> field is only for downstream compatibility: common names like <code>gpt-4o</code>,\n        <code>claude-sonnet-4</code> and <code>dall-e-3</code> are mapped to the matching capability automatically.\n      ",
   "auth-hint": "\n        Except for <code>/healthz</code>, <code>/readyz</code> and <code>/v1/media/*</code>, all endpoints require\n        <code>Authorization: Bearer &lt;API Key&gt;</code>. The API Key is configured in\n        <code>MUSE2API_KEY</code> in <code>/opt/muse2api/.env</code> on the server.\n      ",
   "model-alias-hint": "\n        <b>Any model name works</b>: common names (<code>gpt-4o</code>, <code>gpt-5</code>,\n        <code>claude-sonnet-4</code>, <code>deepseek-chat</code>, <code>gemini-2.5-pro</code>, etc.)\n        are mapped to the matching capability automatically; unknown names are passed through unchanged. muse.ai routes automatically anyway,\n        so the result is the same.\n      ",
-  "tool-calls-hint": "\n        <b>About the \"tool calling\" limitation (important, tested):</b><br>\n        The muse.ai web assistant has an explicit alignment policy that refuses to \"output fake tool-call JSON\". Its actual reply in testing was\n        \"I won't output 'fake tool calls' in this JSON format — I don't have a get_weather tool.\"\n        Three prompt protocols with different wording and placement were tried, and all failed.<br>\n        So: <b>autonomous agent modes</b> that depend on <code>tool_calls</code> (reading/writing files, running commands, etc.) can't be supported;\n        but all <b>Q&amp;A-style</b> usage (chat, coding, explaining, translating, summarizing, images, videos) <b>works fully</b>.<br>\n        If a client sends a <code>tools</code> field anyway, the API won't error: it ignores the tool declarations and answers as a normal chat.\n      ",
+  "tool-calls-hint": "\n        <b>About tool calling:</b><br>\n        Muse has no native <code>tool_calls</code>, and it refused earlier attempts to make it \"output tool-call JSON\", so\n        <code>tools</code> is ignored by default and the request is answered as a normal chat, without an error.<br>\n        To try it, turn on \"Tool calling (experimental)\" under Live settings, or add the header\n        <code>X-Muse2api-Tool-Protocol: 1</code> to a single request. The service then asks Muse for the next step in a\n        different way, checks the arguments and returns standard <code>tool_calls</code>. How reliably Muse complies is up\n        to Muse, so start small.\n      ",
   "col-enabled": "Enabled",
 };
 /* 含变量的文案：[正则源码, 替换串]，按顺序匹配整段文本 */
 const I18N_EN_PATTERNS = ([
+  ["直连连续失败，暂时改用 Chromium，约 (\\d+) 分钟后重试", "Direct connection keeps failing; using Chromium and retrying in about $1 min"],
+  ["直连 (\\d+) · 浏览器 (\\d+) · 直连失败改用浏览器 (\\d+)", "Direct $1 · Browser $2 · Direct failed, browser used $3"],
+  ["空闲账号 (\\d+) / (\\d+) · 视频可用 (\\d+) · 槽位 (\\d+) / (\\d+)", "Idle accounts $1 / $2 · Ready for video $3 · Slots $4 / $5"],
+  ["已在此修改；启动默认值：(.*)", "Changed here; startup default: $1"],
+  ["超过 (\\d+) 天的图片和视频会被永久删除，确定吗？", "Images and videos older than $1 days will be deleted for good. Continue?"],
+  ["Noise 握手失败 \\((.*?)\\)", "Noise handshake failed ($1)"],
+  ["Noise 连接在发送前中断 \\((.*?)\\)", "Noise connection dropped before sending ($1)"],
+  ["Muse 拒绝接收提示词 \\((.*?)\\)", "Muse refused the prompt ($1)"],
+  ["提示词未被 Muse 接收（(.*?)）", "Muse did not accept the prompt ($1)"],
+  ["与 Muse 会话的连接中断 \\((.*?)\\)", "The connection to the Muse session dropped ($1)"],
+  ["Muse 的回复不符合要求的(JSON|工具调用)[ ]?格式: (.*)", "Muse's reply did not follow the required $1 format: $2"],
   ["账号代理请求失败 \\((.*?)\\)；请检查代理连接或认证，未回退直连", "Account proxy request failed ($1); check the proxy connection or credentials. Direct fallback was not used"],
   ["经账号代理唤醒或确认 VM 失败 \\((.*?)\\)；未回退直连", "VM wake or verification through the account proxy failed ($1); direct fallback was not used"],
   ["代理异常: (.*)", "Proxy error: $1"],
   ["出口 IP：(.*)", "Egress IP: $1"],
+  ["与 (.+) 是同一账号", "Same account as $1"],
+  ["出口 IP 每次连接都在变，Muse 容易拒绝会话；请换用固定 IP 的代理。(.*)", "The egress IP changes on every connection, so Muse tends to drop the session. Use a proxy with a fixed IP. $1"],
   ["工作区状态：(.*)", "Workspace status: $1"],
   ["(\\d+) 秒前", "$1s ago"],
   ["(\\d+) 分钟前", "$1 min ago"],
@@ -620,13 +684,15 @@ const I18N_EN_PATTERNS = ([
 const HAN_RE = /[㐀-鿿！-～　-〿]/;
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function t(s, depth = 0){
-  if (LANG !== 'en' || typeof s !== 'string' || !HAN_RE.test(s) || depth > 4) return s;
+  if (LANG === 'zh' || typeof s !== 'string' || !HAN_RE.test(s) || depth > 4) return s;
   const k = s.trim();
+  const own = localText(k);
+  if (own !== undefined) return s.replace(k, () => own);
   if (hasOwn(I18N_EN, k)) return s.replace(k, () => I18N_EN[k]);
-  for (const [re, rep] of I18N_EN_PATTERNS) {
+  for (const [re, rep, nested] of localPatterns(I18N_EN_PATTERNS)) {
     if (!re.test(k)) continue;
     // 捕获组（多为嵌套的服务端消息）也递归翻译
-    const out = k.replace(re, (...m) => rep.replace(/\$(\d)/g, (_, i) => t(m[+i] ?? '', depth + 1)));
+    const out = k.replace(re, (...m) => rep.replace(/\$(\d)/g, (_, i) => !nested || nested.includes(+i) ? t(m[+i] ?? '', depth + 1) : m[+i] ?? ''));
     return s.replace(k, () => out);
   }
   if (k.includes('\n')) return s.replace(k, () => k.split('\n').map(line => t(line, depth + 1)).join('\n'));
@@ -635,7 +701,7 @@ function t(s, depth = 0){
 const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 const I18N_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA']);
 function translateTree(root){
-  if (LANG !== 'en' || !root) return;
+  if (LANG === 'zh' || !root) return;
   if (root.nodeType === 3) {
     const p = root.parentElement;
     if (p && !I18N_SKIP.has(p.tagName) && !p.closest('[data-no-i18n]')) {
@@ -648,7 +714,7 @@ function translateTree(root){
   const blocks = root.matches('[data-i18n]') ? [root] : [];
   blocks.push(...root.querySelectorAll('[data-i18n]'));
   for (const el of blocks) {
-    const html = I18N_EN_HTML[el.dataset.i18n];
+    const html = localHtml(el.dataset.i18n) || I18N_EN_HTML[el.dataset.i18n];
     if (html && !el.dataset.i18nDone) { el.innerHTML = html; el.dataset.i18nDone = '1'; }
   }
   for (const el of [root, ...root.querySelectorAll('*')]) {
@@ -667,8 +733,8 @@ function translateTree(root){
   nodes.forEach(translateTree);
 }
 document.getElementById('langSel').value = LANG;
-if (LANG === 'en') {
-  document.documentElement.lang = 'en';
+if (LANG !== 'zh') {
+  document.documentElement.lang = LANG;
   document.title = t(document.title);
   translateTree(document.body);
   new MutationObserver(muts => {

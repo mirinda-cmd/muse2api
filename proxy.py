@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 from contextlib import contextmanager
 import ipaddress
+import re
 import select
 import socket
 import socketserver
@@ -29,11 +30,20 @@ def normalize_server(value: str) -> str:
         raise ValueError("Use http://host:port, socks5://host:port or socks5h://host:port") from None
 
 
+# host:port:user:password, the way most sellers list proxies. No scheme means SOCKS5.
+_SELLER_FORMAT = re.compile(r"(?:(http|socks5h?)://)?([^\s:/@]+):(\d{1,5}):([^\s:/@]+):(\S+)$")
+
+
 def split_proxy_url(value: dict) -> dict:
     """Normalize a pasted proxy URL before field validation; URL credentials take precedence."""
     raw = value.get("server")
     if not isinstance(raw, str):
         return value
+    listed = _SELLER_FORMAT.match(raw.strip())
+    if listed:
+        scheme, host, port, username, password = listed.groups()
+        return {**value, "server": normalize_server(f"{scheme or 'socks5h'}://{host}:{port}"),
+                "username": username, "password": password}
     try:
         parsed = urlsplit(raw.strip())
         if parsed.username is None and parsed.password is None:

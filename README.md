@@ -8,9 +8,29 @@
   <img src="https://img.shields.io/badge/License-MIT-orange" alt="License" />
 </p>
 
-将 **[muse.ai](https://muse.ai/)** 网页端的前沿多模态能力逆向工程封装为标准的 **OpenAI 兼容 RESTful API**。通过无头浏览器 CDP 协议穿透、热备 WebSocket 隧道复用与动态 Session 管理，原生支持文本对话（2~3 秒级流式首字响应）、文生图、图生图编辑、文生视频、首帧图生视频，并提供多账号池亲和轮转、双层全自动保活（48 小时 VM 续租 + 原生 One-Tap 30/90 天静默免密续签），以及配套 Chrome 一键导号扩展。
+将 **[muse.ai](https://muse.ai/)** 网页端的前沿多模态能力逆向工程封装为标准的 **OpenAI 兼容 RESTful API**。默认通过 Noise 加密 WebSocket 直连 Muse（无需浏览器），直连不可用时改用无头 Chromium；配合动态 Session 管理，原生支持文本对话（2~3 秒级流式首字响应）、文生图、图生图编辑、文生视频、首帧图生视频，并提供多账号池亲和轮转、双层全自动保活（48 小时 VM 续租 + 原生 One-Tap 30/90 天静默免密续签），以及配套 Chrome 一键导号扩展。
 
 ---
+
+
+## v1.7.0 升级事项
+
+- **直连 Muse，不再依赖浏览器**：对话、生图、生视频、会话检测和额度查询默认通过 Noise 加密 WebSocket 直接与 Muse 通信，不启动 Chromium。提示词尚未送出时直连失败，会自动改用 Chromium；已经送出的任务绝不重复提交。用 `MUSE2API_TRANSPORT`（`auto` / `noise` / `browser`）或管理页「运行设置」切换。
+- **升级后必须安装新依赖**：`pip install -r requirements.txt`（新增 `cryptography`）。没装也能启动，但只能走 Chromium。Docker 用户请重建镜像。
+- **对话接口补全**：JSON 结构化输出（`response_format` / `text.format`，不合格自动让模型改，仍不合格返回 502）；思考过程（`reasoning_content`）与对话中生成的图片、视频（附在回答末尾），这两项仅直连时有；`/v1/messages` 支持图片和 `count_tokens`；新增 Gemini 原生接口 `/v1beta/models/{model}:generateContent`；`tool_calls` 为实验功能，默认关闭。
+- **MCP 服务 `/mcp`**：Claude Code、Cursor 等可直接把 Muse 当作生图、生视频工具。
+- **运行设置**：并发、时限、连接方式等在管理页修改，立即生效。
+- **数据更安全**：账号文件先落盘再替换，并保留上一份 `.bak`；文件损坏时自动恢复，坏文件另存为 `.corrupt-*`。以前损坏会被当成空账号池并覆盖。
+- **修复**：流式对话中途断开时可能永久占住账号和并发槽位；一次到齐的长回答被「打字机效果」拖慢几十秒；从 fork 部署时在线升级会被上游仓库覆盖（现在默认跟随 `origin`，可用 `MUSE2API_REPOSITORY` 指定）。
+- **视频不再被旧记录误拒**：Muse 的助手会把一次失败写进自己的 `MEMORY.md` 或技能文件，之后不调用生成工具就直接拒绝。视频提示词现在要求每次都实际调用一次再下结论。
+- **多账号更稳**：代理可直接粘贴 `IP:端口:用户名:密码`（默认按 SOCKS5，HTTP 代理在前面加 `http://`）；「测试连通性」会连三次并提示出口 IP 是否固定；同一会话再次导入时更新原账号，两行实际是同一个 Muse 账号时会标出来。修复 Chromium 兜底后换号直连时，前一个账号的 Cookie 可能写进后一个账号的问题。
+- 扩展 1.0.3 与油猴脚本 1.1.2 没有变化。仍在用旧版扩展的，需要手动升级，每个浏览器个人资料分别操作。
+
+2026-12-29 已用真实账号实测直连：对话（含流式与 JSON 结构化输出）、生图、5 秒与 30 秒视频、额度查询。参考素材上传、工具调用、对话内媒体与 MCP 目前只做过离线测试。遇到问题可把连接方式改为「只用浏览器」，即恢复旧行为。
+
+部分设计与协议细节来自 [HadesDev99/muse2api](https://github.com/HadesDev99/muse2api)（MIT）。
+
+**English:** v1.7.0 talks to Muse directly over its Noise WebSocket instead of driving Chromium, for chat, images, videos, session checks and quota. Chromium takes over only if the direct connection fails before the prompt was sent; a sent prompt is never submitted twice. Run `pip install -r requirements.txt` after upgrading (new dependency: `cryptography`) or rebuild the image. Also new: structured JSON output, reasoning, media inside chats, images and `count_tokens` for `/v1/messages`, a native Gemini endpoint, an MCP server at `/mcp`, live settings in the admin page, crash-safe account storage, and experimental tool calling (off by default). Proxies can be pasted as `IP:port:user:password`, the proxy test reports whether the egress IP is fixed, re-importing a login updates its row, and rows sharing one Muse account are marked. Video prompts now require a real generation attempt, because Muse's agent can refuse from its own notes about an earlier failure. Tested with real accounts on 2026-12-29: chat (streaming and JSON), images, 5 s and 30 s videos, and quota. Reference uploads, tool calling, media inside chats and MCP have been tested offline only. Set the connection mode to "Browser only" to get the old behaviour back. Extension 1.0.3 is unchanged; older ones still need a manual upgrade in every browser profile.
 
 
 ## v1.6.20 升级事项
@@ -97,7 +117,7 @@ Extension 1.0.3 requires a manual reload in every browser profile. Update checks
 ## 🌟 核心特性
 
 - 💬 **标准对话接口（Chat Completions、Responses & Anthropic Messages API）**
-  - 兼容 `/v1/chat/completions`、新版 Codex 默认使用的 `/v1/responses`，以及 Anthropic `/v1/messages`（纯文本对话，支持 `x-api-key` 鉴权；不支持结构化工具调用）。
+  - 兼容 `/v1/chat/completions`、新版 Codex 默认使用的 `/v1/responses`，Anthropic `/v1/messages` 与 Gemini `/v1beta`；支持图片输入与 JSON 结构化输出，工具调用为实验功能。
   - 原生支持 SSE 流式打字机输出（`stream=True`）与同步完整返回，内置热标签页与 Noise WebSocket 隧道亲和复用，**连续对话首字延迟仅需 2~3 秒**。
   - 支持多轮对话上下文、System Prompt 设定。
   - 内置模型智能别名映射，`gpt-4o`、`gpt-5`、`claude-sonnet-4`、`deepseek-chat` 等常用模型名自动路由。
@@ -116,7 +136,7 @@ Extension 1.0.3 requires a manual reload in every browser profile. Update checks
   - 基于 Chromium 原生 `Target.createBrowserContext` 隐身隔离容器，多任务在独立沙箱中并发执行。
   - 多账号同时生图、生视频、流式对话零互相阻塞，Cookie 与 Session 100% 隔离绝不串扰。
   - 内置智能账号冲突调度器，同账号自动互斥防踩踏，多账号自动并行跑满。
-  - 可通过 `MUSE2API_CONCURRENCY` 随机器性能灵活调大并发上限（默认 2 并发）。
+  - 可通过 `MUSE2API_CONCURRENCY` 或管理页「运行设置」调整并发上限。
 - 🔄 **多账号池与热连接亲和调度**
   - 支持导入无上限的 Muse 账号矩阵。
   - 基于热连接亲和（Warm-Tab Affinity）与 LRU 策略智能分发，兼顾 2 秒级极速响应与多号均衡消耗。
@@ -325,6 +345,16 @@ Extension 1.0.3 requires a manual reload in every browser profile. Update checks
 
 ## 📖 API 调用示例
 
+### Quản lý tài khoản và proxy / Account and proxy management
+
+- Trong Admin, chọn **Tiếng Việt** hoặc English. Danh sách tài khoản có tìm kiếm, lọc trạng thái và phân trang. Trạng thái xác minh tài khoản và tình trạng kết nối proxy được theo dõi riêng.
+- Tab **Proxy** cho phép nhập địa chỉ theo từng dòng, kiểm tra, tắt/bật, đổi tên và gán proxy đã kiểm tra cho tài khoản được chọn. Cả kho proxy và danh sách proxy khi nhập tài khoản đều nhận `host:port:user:password` hoặc `host:port` với bộ chọn HTTP/SOCKS5. URL đã có giao thức giữ nguyên giao thức. Kiểm tra định kỳ xác minh kết nối HTTPS tới `https://example.com/`, thử lại một lần trước khi cách ly; proxy bị cách ly được kiểm tra lại sau 30 giây đến 10 phút. Trong lúc đó tác vụ tự chuyển sang tài khoản khác. Proxy đang được gán không thể xóa, và tài khoản đang có tác vụ không thể đổi proxy.
+- **Đăng nhập bằng trình duyệt** trong trang tài khoản mở một cửa sổ riêng trên máy đang chạy ứng dụng. Bạn tự đăng nhập muse.ai trong cửa sổ đó, rồi bấm lưu để đưa phiên vào tài khoản; cửa sổ và hồ sơ tạm bị xóa ngay sau đó. Cần Chrome/Chromium có giao diện desktop và mở Admin qua localhost. Cửa sổ tự đóng sau 20 phút.
+- SQLite là tùy chọn lưu trữ tài khoản và tác vụ. Đặt `MUSE2API_STORAGE_BACKEND=sqlite` trước khi khởi động. Lần đầu sẽ nhập JSON hiện có vào `data/store.sqlite3` trong một giao dịch và giữ lại file JSON cũ. Sao lưu thư mục dữ liệu trước khi chuyển đổi; chạy một tiến trình ứng dụng cho mỗi kho dữ liệu. Chuyển về JSON sẽ dùng bản JSON đã giữ lại, không đồng bộ các thay đổi mới từ SQLite. Danh sách proxy được lưu tại `data/proxies.json`. Bảo vệ quyền truy cập thư mục dữ liệu và các bản sao lưu.
+- Giao diện có tiếng Trung, Anh và Việt. Chữ gốc là tiếng Trung; bản tiếng Việt và các chuỗi riêng của nhánh này nằm trong `web/js/i18n-local.js`. `python tests/test_admin_i18n_coverage.py` liệt kê những câu chưa dịch.
+- Khi kéo code mới từ upstream mà `admin.html` bị xung đột, không cần sửa tay: chạy `python3 tools/build_admin.py` để tạo lại.
+- Đo tốc độ ghi dữ liệu bằng `python tools/benchmark_storage.py` với dữ liệu giả và thư mục tạm, không cần tài khoản thực.
+
 ### 账号独立代理 / Per-account proxy
 
 在账号池点击账号旁的 **代理 / Proxy**：
@@ -382,7 +412,7 @@ Authorization: Bearer <MUSE2API_KEY>
 ```http
 Authorization: Bearer <你的MUSE2API_KEY>
 ```
-也支持 Anthropic 协议客户端常用的 `x-api-key: <你的MUSE2API_KEY>` 请求头。
+也支持 `x-api-key`（Anthropic 客户端）与 `x-goog-api-key`（Gemini 客户端）请求头。
 
 ### 1. 对话补全（Chat Completions）
 
@@ -403,7 +433,7 @@ curl -X POST "http://localhost:18610/v1/chat/completions" \
 
 提供 Anthropic `/v1/messages` 兼容端点，支持流式（SSE）与非流式返回，鉴权支持 `x-api-key` 或 `Authorization: Bearer` 请求头。
 
-> **能力边界说明**：与 `/v1/responses` 一致，`/v1/messages` **仅支持纯文本对话，不支持结构化工具调用**。请求中的历史 `tool_use` / `tool_result` 内容块仅会被扁平化为纯文本上下文，不会处理 `tools` 定义，输出也固定返回纯文本块（`text` / `text_delta`）与 `stop_reason: "end_turn"`。因此**不适用于依赖结构化 `tool_use` 闭环的 Agent 场景**（如 Claude Code / Cursor Agent 的工具执行流程），仅适合纯文本对话场景。
+> 支持文本与图片（`image` 内容块）。`tools` 默认忽略，历史 `tool_use` / `tool_result` 会转成文本上下文；打开下文 1.3 的工具协议后返回标准 `tool_use` 块。`POST /v1/messages/count_tokens` 在本地估算输入 token，不访问 Muse。
 
 ```bash
 curl -X POST "http://localhost:18610/v1/messages" \
@@ -424,6 +454,44 @@ curl -X POST "http://localhost:18610/v1/messages" \
 ```bash
 python tests/test_anthropic_messages.py
 ```
+
+### 1.2 JSON 结构化输出
+
+`/v1/chat/completions` 用 `response_format`，`/v1/responses` 用 `text.format`，写法与 OpenAI 相同：
+
+```bash
+curl -X POST "http://localhost:18610/v1/chat/completions" \
+  -H "Authorization: Bearer m2a_your_secret_key" -H "Content-Type: application/json" \
+  -d '{
+    "messages": [{"role": "user", "content": "为一集悬疑短剧写 3 个分镜"}],
+    "response_format": {"type": "json_schema", "json_schema": {"name": "shots", "schema": {
+      "type": "object", "required": ["shots"], "properties": {"shots": {"type": "array", "minItems": 3,
+        "items": {"type": "object", "required": ["prompt", "seconds"], "properties": {
+          "prompt": {"type": "string"}, "seconds": {"type": "integer", "minimum": 4, "maximum": 30}}}}}}}}
+  }'
+```
+
+返回内容一定能通过 Schema 校验：不合格时把原因发回给 Muse 重写，最多两次，仍不合格返回 HTTP 502。流式请求会等校验通过后一次性发出。
+
+### 1.3 工具调用（实验性，默认关闭）
+
+Muse 没有原生 function calling。打开后，服务把工具写成「下一步操作」让 Muse 选择，核对名称和参数，再转成标准的 `tool_calls`（OpenAI）、`function_call`（Responses）、`tool_use`（Anthropic）或 `functionCall`（Gemini）。
+
+- 只对单次请求打开：加请求头 `X-Muse2api-Tool-Protocol: 1`（`0` 为关闭）。Claude Code 可设 `ANTHROPIC_CUSTOM_HEADERS="X-Muse2api-Tool-Protocol: 1"`。
+- 全局打开：管理页「运行设置」，或 `MUSE2API_TOOL_PROTOCOL=1`。
+- 关闭时 `tools` 会被忽略，不报错。
+
+### 1.4 Gemini 原生接口
+
+`POST /v1beta/models/{model}:generateContent`、`:streamGenerateContent`、`:countTokens`，密钥放在 `x-goog-api-key`。支持文本、图片、`responseSchema` 与（打开后的）`functionDeclarations`。
+
+### 1.5 MCP
+
+```bash
+claude mcp add --transport http muse http://localhost:18610/mcp --header "x-api-key: m2a_your_secret_key"
+```
+
+提供 `ask_muse`、`muse_generate_image`、`muse_generate_video`、`muse_task_status`、`muse_pool_status`。图片和视频都是任务：超过 45 秒没完成就返回任务号，用 `muse_task_status` 继续查，不会重复消耗额度。只支持 stdio 的客户端运行 `python mcp_server.py`，并设置 `MUSE2API_URL`、`MUSE2API_KEY`。
 
 ### 2. 文生图（Image Generation）
 
@@ -600,7 +668,13 @@ Nginx 反代需把 `client_max_body_size` 调到 200M 左右，否则大素材�
 | `MUSE2API_PUBLIC_BASE` | `空` | 对外完整 URL 前缀，留空时前端自动识别访问来源 |
 | `MUSE2API_CHROMIUM` | `chromium` | 浏览器可执行程序完整路径 |
 | `MUSE2API_CDP_PORT` | `19210` | 内部 CDP 调试通信端口 |
-| `MUSE2API_CONCURRENCY` | `2` | 最大并发生成任务数（支持随服务器资源自由调高，默认 2） |
+| `MUSE2API_TRANSPORT` | `auto` | 与 Muse 的连接：`auto` 直连优先，提示词未送出时失败才改用 Chromium；`noise` 只用直连（无需安装 Chromium）；`browser` 只用 Chromium |
+| `MUSE2API_CONCURRENCY` | `8` | 最大并发任务数（`.env.example` 里写的是 2）。每个任务独占一个账号，走 Chromium 时还要按内存设 |
+| `MUSE2API_STREAM_REASONING` | `1` | 对话附带思考过程（`reasoning_content`），设为 `0` 关闭 |
+| `MUSE2API_TOOL_PROTOCOL` | `0` | 实验性工具调用，见 1.3 |
+| `MUSE2API_MAX_TASKS` | `0` | 任务记录最多保留条数，`0` 不限；只淘汰 24 小时前已结束的记录，不删媒体文件 |
+| `MUSE2API_STORAGE_BACKEND` | `json` | 账号和任务存储：`json` 或 `sqlite`（首次启动事务迁移，保留旧 JSON） |
+| `MUSE2API_REPOSITORY` | 空 | 在线升级使用的 GitHub 仓库（`用户/仓库`）；留空时用本地 git 的 `origin`，没有 git 时用上游仓库 |
 | `MUSE2API_IMAGE_TIMEOUT` | `240` | 生图超时上限（秒） |
 | `MUSE2API_VIDEO_TIMEOUT` | `600` | 生视频超时上限（秒） |
 | `MUSE2API_CHAT_TIMEOUT` | `300` | 对话生成超时上限（秒） |
@@ -614,7 +688,9 @@ Nginx 反代需把 `client_max_body_size` 调到 200M 左右，否则大素材�
 | `MUSE2API_REF_IMAGE_PRIVATE_FETCH` | `0` | 默认仅允许公网 URL，并逐跳检查 DNS/重定向、固定已检查 IP、不使用环境代理；显式设为 `1` 才允许私网/本机 URL |
 | `MUSE2API_ESTIMATE_USAGE` | `0` | 对话接口（chat / responses / messages）的 `usage` 默认全 0（muse.ai 网页不给 token 数）；设为 `1` 时按字符粗估（CJK 每字 1，其余每 4 字符 1），并加响应头 `X-Muse2api-Usage: estimated`。只是估算，不是上游计量 |
 
-两个开关默认均为 `0`：所有生图、图像编辑、图片任务及视频接口都禁止服务器本地路径和私网/本机 URL。Data URL、有效 Base64 和公网 URL 正常使用。只有确认调用方可信且确有需要时，才显式设为 `1` 恢复对应旧能力。
+上表中的时限、并发、连接方式等也可在管理页「运行设置」（`GET` / `PUT /admin/settings`）修改，立即生效；保存在 `data/runtime-settings.json`，优先于环境变量，传 `null` 恢复。
+
+`MUSE2API_REF_IMAGE_LOCAL_FILES` 与 `MUSE2API_REF_IMAGE_PRIVATE_FETCH` 默认均为 `0`：所有生图、图像编辑、图片任务及视频接口都禁止服务器本地路径和私网/本机 URL。Data URL、有效 Base64 和公网 URL 正常使用。只有确认调用方可信且确有需要时，才显式设为 `1` 恢复对应旧能力。
 策略拒绝、下载失败、MIME 或大小不合规都会在提交任务前返回 HTTP 400，不会创建一个随后才失败的后台任务。
 
 参考图安全回归检查（模拟 DNS 和 HTTP，无真实网络或账号）：

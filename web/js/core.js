@@ -10,6 +10,7 @@ let authOK = null;
 function setAuth(ok){
   if (authOK === ok) return;
   authOK = ok;
+  if (!ok && typeof clearManagementData === 'function') clearManagementData();
   $('authBanner').classList.toggle('show', !ok);
   $('keyBox').classList.toggle('ok', ok);
   $('keyBox').classList.toggle('miss', !ok);
@@ -50,6 +51,7 @@ async function saveKey(remember = true){
     return;
   }
   if (attempt !== keyAttempt) return;
+  if (candidate !== KEY && typeof clearManagementData === 'function') clearManagementData();
   KEY = candidate;
   setAuth(true);
   if (remember){
@@ -78,7 +80,7 @@ async function api(path, opts){
   const requestKey = KEY;
   const checksAuth = ['/admin/status', '/admin/accounts', '/admin/apikey'].includes(path);
   if (requestKey) opts.headers['Authorization'] = 'Bearer ' + requestKey;
-  const r = await fetch(path, opts);
+  const r = await fetch(path, opts).catch(() => { throw new Error('无法连接服务，请检查网络，或稍后再试'); });
   const txt = await r.text();
   let data; try { data = JSON.parse(txt); } catch(e){ data = null; }
   // Public update checks, proxy errors and responses for previous keys cannot prove login.
@@ -113,6 +115,7 @@ async function api(path, opts){
       };
       msg = statusHints[r.status] || ('服务返回了无法解析的响应 (HTTP ' + r.status + ')，请稍后重试或查看服务器日志');
     }
+    if (typeof serverText === 'function') msg = serverText(msg);
     throw new Error(msg || ('HTTP ' + r.status));
   }
   return data;
@@ -175,6 +178,7 @@ document.querySelectorAll('nav.tabs button').forEach(b => {
     $('tab-' + b.dataset.t).classList.add('active');
     if (b.dataset.t === 'tasks') loadTasks();
     if (b.dataset.t === 'media') loadMedia();
+    if (b.dataset.t === 'proxies') loadProxyInventory();
     if (b.dataset.t === 'cookie') $('cmdText').textContent = buildCmd($('inBase').value);
   };
 });

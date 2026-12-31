@@ -11,7 +11,9 @@ from unittest.mock import patch
 
 
 def check(root, home, observe):
-    os.environ.update(MUSE2API_HOME=home, MUSE2API_PROFILE_ROOT=home, MUSE2API_KEY='test-only')
+    # The manual checks below stub the Chromium path.
+    os.environ.update(MUSE2API_HOME=home, MUSE2API_PROFILE_ROOT=home, MUSE2API_KEY='test-only',
+                      MUSE2API_TRANSPORT='browser')
     sys.path.insert(0, str(root))
     import app
     import requests

@@ -34,6 +34,15 @@ class VersionReportingTests(unittest.TestCase):
             result=app._check_update_sync(force=True)
         self.assertIsNone(result['up_to_date']);self.assertTrue(result['check_error'])
 
+    def test_older_remote_version_is_not_an_update(self):
+        def get(url,**kwargs):
+            body={'version':'1.6.20'} if 'raw.githubusercontent' in url else [{'sha':'abcdef01234','commit':{'message':'fix','committer':{'date':'2026-11-13'}}}]
+            return SimpleNamespace(raise_for_status=lambda:None,json=lambda:body)
+        for local,expected in (('1.7.0',False),('1.6.20',True),('1.6.9',True),('unknown',True)):
+            with self.subTest(local),patch.object(app,'_read_local_version',return_value={'version':local}), \
+                 patch.dict(os.environ,{'MUSE2API_BUILD_SHA':'1234567890'}),patch('requests.get',side_effect=get):
+                self.assertEqual(app._check_update_sync(force=True)['has_update'],expected)
+
     def test_managed_upgrade_is_blocked(self):
         with patch.object(app,'MANAGED_DEPLOYMENT',True),patch('requests.get') as get:
             with self.assertRaises(app.HTTPException) as cm:app._upgrade_from_github_sync()
@@ -69,7 +78,7 @@ class VersionReportingTests(unittest.TestCase):
             result=app._check_update_sync(force=True)
         self.assertEqual(result['remote_version'],'1.6.19')
         self.assertTrue(any(u.startswith('https://gh-proxy.test/https://raw.githubusercontent.com/') for u,_ in seen),seen)
-        self.assertTrue(any(u=='https://api.github.com/repos/czg86389-hub/muse2api/commits' for u,_ in seen),seen)
+        self.assertTrue(any(u==f'https://api.github.com/repos/{app.REPO_SLUG}/commits' for u,_ in seen),seen)
         self.assertTrue(all(kw.get('proxies')=={'http':'http://127.0.0.1:7890','https':'http://127.0.0.1:7890'} for _,kw in seen))
 
         # When GITHUB_TOKEN is set without allow-token opt-in, public mirror prefix must be skipped

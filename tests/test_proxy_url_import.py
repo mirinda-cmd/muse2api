@@ -19,7 +19,14 @@ with tempfile.TemporaryDirectory() as home:
   model=app.AccountProxy(server=link,username='stale-manual-user',password='stale-manual-password')
   assert model.configuration()=={'server':server,'username':user,'password':password}
   assert model.model_dump(mode="json")["password"]=="**********" and "@" not in model.server
- print('PASS: full HTTP/SOCKS5/SOCKS5h URLs, encoded credentials, IPv6 and default ports')
+ for listed,server in (('192.0.2.7:29999:user-us-session-1:pa:ss@1','socks5h://192.0.2.7:29999'),
+                       ('http://proxy.example:8080:user-us-session-1:pa:ss@1','http://proxy.example:8080')):
+  assert app.AccountProxy(server=listed).configuration()=={'server':server,'username':'user-us-session-1','password':'pa:ss@1'}
+ for bad in ('192.0.2.7:99999:user:pass','192.0.2.7:user:pass','ftp://192.0.2.7:80:user:pass'):
+  try: app.AccountProxy(server=bad)
+  except ValueError: pass
+  else: raise AssertionError(bad)
+ print('PASS: full HTTP/SOCKS5/SOCKS5h URLs, encoded credentials, IPv6, default ports and seller lists')
  saved={'server':'socks5://127.0.0.1:1080','username':'fixture','password':'keep-secret'}
  assert app.AccountProxy(server=saved['server'],username='fixture').configuration(saved)==saved
  a=app.store.add_account({'hatch_sess':'synthetic-cookie'},'fixture')

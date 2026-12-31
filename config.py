@@ -66,11 +66,32 @@ def _detect_chromium() -> str:
     return configured or "chromium"
 
 
+TRANSPORT_MODES = ("auto", "noise", "browser")
+
+
+def normalize_transport(value: str) -> str:
+    mode = (value or "").strip().lower()
+    return mode if mode in TRANSPORT_MODES else "auto"
+
+
+def normalize_storage_backend(value: str) -> str:
+    backend = (value or "").strip().lower()
+    if backend not in ("json", "sqlite"):
+        raise ValueError("storage backend must be json or sqlite")
+    return backend
+
+
 @dataclass
 class Config:
     base_dir: str = field(default_factory=lambda: _env("MUSE2API_HOME", _DEFAULT_BASE_DIR))
     host: str = field(default_factory=lambda: _env("MUSE2API_HOST", "0.0.0.0"))
     port: int = field(default_factory=lambda: int(_env("MUSE2API_PORT", "18610")))
+
+    # 与 muse.ai 通信的通道：
+    #   auto    优先走 Noise 直连（不开浏览器），提示词尚未送出时失败才改用 Chromium（默认）
+    #   noise   只用直连，失败直接报错（适合没有安装 Chromium 的机器）
+    #   browser 只用 Chromium（旧行为）
+    transport: str = field(default_factory=lambda: normalize_transport(_env("MUSE2API_TRANSPORT", "auto")))
 
     # 浏览器
     chromium: str = field(default_factory=_detect_chromium)
@@ -119,9 +140,14 @@ class Config:
     # 实测 muse.ai 的助手会明确拒绝输出"伪工具调用"（原话：「我不会按这种 JSON
     # 格式输出'伪工具调用'」），强行注入协议反而会污染正常回答。
     # 所以默认只做「参数兼容」（客户端传 tools 不会 422），不注入、不解析。
-    # 若目标模型行为有变，可设 MUSE2API_TOOL_PROTOCOL=1 打开这层适配再试。
+    # 若目标模型行为有变，可设 MUSE2API_TOOL_PROTOCOL=1 打开这层适配再试；
+    # 也可以只对单次请求生效：请求头 X-Muse2api-Tool-Protocol: 1（或 0 关闭）。
     tool_protocol: bool = field(
         default_factory=lambda: _env("MUSE2API_TOOL_PROTOCOL", "0").strip() != "0")
+
+    # 流式对话附带思考/进度文字（reasoning_content，仅直连通道有）。
+    stream_reasoning: bool = field(
+        default_factory=lambda: _env("MUSE2API_STREAM_REASONING", "1").strip() != "0")
 
     # 用量估算（默认关闭）。muse.ai 网页不返回 token 数，所以 usage 默认全是 0。
     # 设 MUSE2API_ESTIMATE_USAGE=1 后，对话类接口（/v1/chat/completions、/v1/responses、/v1/messages）
@@ -141,6 +167,15 @@ class Config:
         default_factory=lambda: max(600, int(_env("MUSE2API_DOWNLOAD_TEMP_TTL", "7200"))))
     media_retention_days: int = field(
         default_factory=lambda: max(0, int(_env("MUSE2API_MEDIA_RETENTION_DAYS", "0"))))
+    # 任务记录最多保留条数，0 = 不限；只淘汰 24 小时以前已结束的记录，不删媒体文件。
+    max_tasks: int = field(
+        default_factory=lambda: max(0, int(_env("MUSE2API_MAX_TASKS", "0"))))
+
+    # Direct construction retains JSON compatibility. CFG selects the deployment backend.
+    storage_backend: str = "json"
+
+    def __post_init__(self):
+        self.storage_backend = normalize_storage_backend(self.storage_backend)
 
     @property
     def data_dir(self) -> str:
@@ -167,10 +202,18 @@ class Config:
     def tasks_file(self) -> str:
         return os.path.join(self.data_dir, "tasks.json")
 
+    @property
+    def sqlite_file(self) -> str:
+        return os.path.join(self.data_dir, "store.sqlite3")
+
+    @property
+    def runtime_settings_file(self) -> str:
+        return os.path.join(self.data_dir, "runtime-settings.json")
+
     def ensure_dirs(self):
         for d in (self.base_dir, self.data_dir, self.media_dir, self.download_dir,
                   self.profile_dir):
             os.makedirs(d, exist_ok=True)
 
 
-CFG = Config()
+CFG = Config(storage_backend=_env("MUSE2API_STORAGE_BACKEND", "json"))

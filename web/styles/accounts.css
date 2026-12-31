@@ -1,0 +1,73 @@
+  /* ---------- 账号页 ---------- */
+  /* 导入主按钮与清空同一行，浏览器登录单独一行 */
+  .add-acc-actions .primary-lg+.ghost+.secondary{flex:1 1 100%}
+  .acc-proxy .add-acc-grid{align-items:start}
+  .acc-proxy .hint{margin:4px 0 12px}
+  .acc-proxy .add-acc-grid .hint{margin:6px 0 0}
+  .acc-proxy-all{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+  .acc-proxy-all .hint{margin:0 0 10px}
+  .acc-proxy-all button{white-space:normal}
+
+  /* 账号表：列宽紧凑，行高统一 */
+  #poolBody td:first-child{min-width:130px}
+  #poolBody td:first-child b{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #poolBody div.proxy-summary{line-height:1.5;margin-top:2px}
+  #poolBody div.proxy-summary.mono{max-width:220px;font-size:11px}
+  #poolBody div.proxy-user,#poolBody .proxy-user+.proxy-summary{display:inline}
+  #poolBody .proxy-user+.proxy-summary::before{content:" · "}
+  #poolBody .proxy-summary.mono:not([data-no-i18n]),#poolBody td.ellip,#poolBody td.mono div.note-ellip,
+  #poolBody td:nth-child(4) .mono,#poolBody td:nth-child(5) .mono,#poolBody td:nth-child(8){font-family:inherit}
+  #poolBody td:nth-child(2){font-size:11px}
+  #poolBody td:nth-child(3) .badge{display:block;width:fit-content;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+  #poolBody td:nth-child(3) .badge+.badge{margin-top:4px}
+  #poolBody td:nth-child(5),#poolBody td:nth-child(8){white-space:nowrap}
+  #poolBody td:nth-child(4) div,#poolBody td:nth-child(5) div{line-height:1.45;margin-top:1px!important}
+
+  /* 操作列固定在右侧，窄屏横向滚动时仍可点到 */
+  #tab-pool th:last-child,#poolBody td:last-child:not(.empty){position:sticky;right:0;z-index:1;background:var(--bg2)}
+  #poolBody td:last-child:not(.empty){
+    background:linear-gradient(var(--row,transparent),var(--row,transparent)),linear-gradient(rgba(8,12,21,.35),rgba(8,12,21,.35)),var(--panel2)
+  }
+  #poolBody tr:nth-child(even){--row:rgba(255,255,255,.014)}
+  #poolBody tr:hover{--row:rgba(79,140,255,.065)}
+  #poolBody td:last-child:has(.more-menu.open){z-index:2}
+  @media (max-width:1800px){
+    #poolBody .acts{display:grid;grid-template-columns:repeat(2,auto);justify-content:start}
+    #poolBody .acts button{width:100%;justify-content:center}
+  }
+  @media (max-width:1660px){
+    #tab-pool th,#poolBody td:not(.empty){padding-left:7px;padding-right:7px}
+  }
+  @media (max-width:1520px){
+    #tab-pool th,#poolBody td:not(.empty){padding-left:5px;padding-right:5px}
+    #tab-pool th:first-child,#poolBody td:first-child:not(.empty){padding-left:10px}
+    #poolBody td:first-child b,#poolBody div.proxy-summary.mono{max-width:206px}
+    #poolBody td:nth-child(3) .badge:lang(vi){max-width:134px}
+    #poolBody .act-btn svg{display:none}
+  }
+  @media (max-width:1340px){
+    #tab-pool th:last-child,#poolBody td:last-child:not(.empty){box-shadow:-1px 0 0 var(--line2)}
+  }
+
+  /* ---------- 顶栏：1200px 以上保持一行 ---------- */
+  #btnRepoTop{min-width:0;max-width:100%}
+  #repoTopTxt{overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:1700px){
+    .keybox.ok input{width:90px;flex-basis:90px}
+    .logo small{display:none}
+  }
+  @media (min-width:1200px){
+    .hwrap,.logo,.pills{flex-wrap:nowrap}
+    .logo{flex:0 1 auto;white-space:nowrap}
+    .logo .dot,.logo .pill,.pills>*{flex-shrink:0}
+    .pills{flex:0 0 auto}
+  }
+  @media (max-width:1440px){
+    .live{display:none}
+  }
+  @media (max-width:768px){
+    #repoHomeLink{margin-left:0!important}
+    #repoHomeLink b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .pills{gap:6px}
+    .pills .pill{font-size:11.5px;padding:4px 8px}
+  }

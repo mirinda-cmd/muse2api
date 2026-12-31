@@ -65,3 +65,12 @@ Thumbs.db
 
 # Independent generation queue settings
 data/generation-queue.json
+
+# Live settings and recovered copies of damaged files (may hold cookies)
+data/runtime-settings.json
+data/*.corrupt-*
+data/tmp*
+
+# Saved proxies (with passwords) and the optional SQLite store (cookies)
+data/proxies.json*
+data/store.sqlite3*
